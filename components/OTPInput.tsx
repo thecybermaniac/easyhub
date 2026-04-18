@@ -25,14 +25,33 @@ export const OTPInput: React.FC<OTPInputProps> = ({
     onChange?.(code.join(""));
   }, [code]);
 
+  const applyCode = (digits: string) => {
+    const cleaned = digits.replace(/\D/g, "").slice(0, length);
+    if (!cleaned) return;
+
+    const newCode = Array(length).fill("");
+    cleaned.split("").forEach((d, i) => (newCode[i] = d));
+    setCode(newCode);
+
+    const focusTarget = cleaned.length < length ? cleaned.length : length - 1;
+    inputsRef.current[focusTarget]?.focus();
+    if (cleaned.length === length) Keyboard.dismiss();
+  };
+
   const handleChange = (text: string, index: number) => {
+    // Android paste: onChangeText fires with full pasted string
+    if (text.length > 1) {
+      applyCode(text);
+      return;
+    }
+
+    // Normal single digit input
     if (/^\d$/.test(text)) {
       const newCode = [...code];
       newCode[index] = text;
       setCode(newCode);
-
       if (index < length - 1) {
-        inputsRef.current[index + 1].focus();
+        inputsRef.current[index + 1]?.focus();
       } else {
         Keyboard.dismiss();
       }
@@ -40,11 +59,18 @@ export const OTPInput: React.FC<OTPInputProps> = ({
   };
 
   const handleKeyPress = ({ nativeEvent }: any, index: number) => {
-    if (nativeEvent.key === "Backspace" && !code[index] && index > 0) {
-      inputsRef.current[index - 1].focus();
+    if (nativeEvent.key === "Backspace") {
       const newCode = [...code];
-      newCode[index - 1] = "";
-      setCode(newCode);
+      if (code[index]) {
+        // Clear current cell
+        newCode[index] = "";
+        setCode(newCode);
+      } else if (index > 0) {
+        // Current cell already empty, clear previous and move back
+        newCode[index - 1] = "";
+        setCode(newCode);
+        inputsRef.current[index - 1]?.focus();
+      }
     }
   };
 
@@ -62,10 +88,12 @@ export const OTPInput: React.FC<OTPInputProps> = ({
             onChangeText={(text) => handleChange(text, i)}
             onKeyPress={(e) => handleKeyPress(e, i)}
             keyboardType="number-pad"
-            maxLength={1}
+            maxLength={length}
             autoFocus={autoFocus && i === 0}
             onFocus={() => setFocusedIndex(i)}
             onBlur={() => setFocusedIndex(-1)}
+            textContentType="oneTimeCode" // iOS SMS autofill
+            autoComplete="one-time-code" // Android SMS autofill
             className={cn(
               inputClassName,
               focusedIndex === i &&

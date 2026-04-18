@@ -4,10 +4,7 @@ const useSignUpStore = create<SignUpState>((set) => ({
   userData: null,
   setUserData: (data) =>
     set(() => ({
-      userData: {
-        phoneNumber: data.phoneNumber,
-        invitationCode: data.invitationCode,
-      },
+      userData: data,
     })),
 }));
 

@@ -1,7 +1,4 @@
-import {
-  DefaultTheme,
-  ThemeProvider
-} from "@react-navigation/native";
+import { ClerkProvider } from "@clerk/expo";
 import { PortalHost } from "@rn-primitives/portal";
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
@@ -10,6 +7,7 @@ import "react-native-reanimated";
 import "../global.css";
 
 import { useColorScheme } from "@/hooks/use-color-scheme";
+import { tokenCache } from "@/lib/auth";
 import { useCallback, useEffect } from "react";
 import { StatusBar } from "react-native";
 
@@ -21,7 +19,9 @@ export const unstable_settings = {
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
+  const publishableKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY!;
   const colorScheme = useColorScheme();
+
   const [fontsLoaded] = useFonts({
     // IBM Plex Sans
     "IBMPlexSans-Regular": require("../assets/fonts/ibm-plex-sans/IBMPlexSans-Regular.ttf"),
@@ -57,17 +57,19 @@ export default function RootLayout() {
   }
 
   return (
-    <ThemeProvider value={DefaultTheme}>
-      <Stack>
-        <Stack.Screen name="index" options={{ headerShown: false }} />
-        <Stack.Screen name="(root)" options={{ headerShown: false }} />
-        <Stack.Screen name="(auth)" options={{ headerShown: false }} />
-      </Stack>
+    <>
+      <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache}>
+        <Stack>
+          <Stack.Screen name="index" options={{ headerShown: false }} />
+          <Stack.Screen name="(root)" options={{ headerShown: false }} />
+          <Stack.Screen name="(auth)" options={{ headerShown: false }} />
+        </Stack>
+      </ClerkProvider>
       <StatusBar
         barStyle={colorScheme === "dark" ? "light-content" : "dark-content"}
         translucent={false}
       />
       <PortalHost />
-    </ThemeProvider>
+    </>
   );
 }

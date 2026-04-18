@@ -24,7 +24,7 @@ const buttonVariants = cva(
           }),
         ),
         outline: cn(
-          "border-border bg-background active:bg-background/95 dark:bg-input/30 dark:border-primary-foreground dark:active:opacity-80 border shadow-sm shadow-black/5",
+          "border-border bg-background active:bg-background/95 dark:bg-background-dark dark:border-primary-foreground dark:active:bg-background-dark/95 border shadow-sm shadow-black/5",
           Platform.select({
             web: "hover:bg-accent dark:hover:bg-input/50",
           }),
@@ -73,7 +73,7 @@ const buttonTextVariants = cva(
         default: "text-primary-foreground dark:text-foreground",
         destructive: "text-white",
         outline: cn(
-          "group-active:text-accent-foreground",
+          "group-active:text-primary-foreground",
           Platform.select({ web: "group-hover:text-accent-foreground" }),
         ),
         secondary: "text-secondary-foreground",
