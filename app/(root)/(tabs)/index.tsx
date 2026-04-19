@@ -1,7 +1,9 @@
 import TranxCard from "@/components/TranxCard";
 import { images } from "@/constants";
 import { services, transactions } from "@/constants/data";
+import { useUserStore } from "@/store/user-store";
 import { Ionicons } from "@expo/vector-icons";
+import { router } from "expo-router";
 import { Bell, ChevronRight, LayoutGrid } from "lucide-react-native";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -185,8 +187,13 @@ const PromoSlider = ({ isDarkMode }: { isDarkMode: boolean }) => {
 };
 
 const HomeScreen = () => {
+  const { user } = useUserStore();
   const colorScheme = useColorScheme();
   const isDarkMode = colorScheme === "dark";
+
+  const getUserName = (name: string | undefined) => {
+    return name?.split(" ")[0] || "User";
+  };
 
   return (
     <SafeAreaView className="bg-background dark:bg-background-dark">
@@ -205,14 +212,14 @@ const HomeScreen = () => {
         <View className="flex flex-row justify-between items-center mt-2">
           <View>
             <Text className="text-foreground dark:text-primary-foreground text-2xl font-PoppinsSemiBold">
-              Hey, Harrison
+              Hey, {getUserName(user?.name)}
             </Text>
             <Text className="text-foregroundMuted dark:text-primary-foreground/50 text-base font-PoppinsRegular">
               Your wallet balance
             </Text>
           </View>
           <Text className="text-foreground dark:text-primary-foreground text-3xl font-RobotoBold tracking-wider">
-            ₦4,550.00
+            ₦{Number(user?.balance || 0).toFixed(2)}
           </Text>
         </View>
 
@@ -246,6 +253,7 @@ const HomeScreen = () => {
           <TouchableOpacity
             className="flex flex-col items-center gap-1"
             activeOpacity={0.8}
+            onPress={() => router.push("/(root)/fund")}
           >
             <Ionicons
               name="cash"

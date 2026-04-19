@@ -6,7 +6,6 @@ import { Text as RText } from "@/components/ui/text";
 import VerifyEmail from "@/components/VerifyEmailScreen";
 import { appwriteConfig, db } from "@/lib/appwrite/config";
 import { cn } from "@/lib/utils";
-import useSignUpStore from "@/store/sign-up";
 import { useAuth, useSignUp } from "@clerk/expo";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
@@ -28,7 +27,6 @@ const SignUp = () => {
   const colorScheme = useColorScheme();
   const isDarkMode = colorScheme === "dark";
   const [showPassword, setShowPassword] = useState(false);
-  const { setUserData } = useSignUpStore();
   const [formData, setFormData] = useState({
     name: "",
     email: "",

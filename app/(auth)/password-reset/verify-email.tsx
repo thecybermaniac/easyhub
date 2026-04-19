@@ -1,21 +1,19 @@
 import { OTPInput } from "@/components/OTPInput";
 import { Button } from "@/components/ui/button";
 import { Text as RText } from "@/components/ui/text";
-import usePasswordResetStore from "@/store/password-reset";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
-    ScrollView,
-    Text,
-    TouchableOpacity,
-    useColorScheme,
-    View,
+  ScrollView,
+  Text,
+  TouchableOpacity,
+  useColorScheme,
+  View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const VerifyEmail = () => {
-  const { email } = usePasswordResetStore();
   const colorScheme = useColorScheme();
   const [code, setCode] = useState("");
   const [countdown, setCountdown] = useState(0);
@@ -70,9 +68,7 @@ const VerifyEmail = () => {
           </Text>
           <Text className="text-base font-PoppinsRegular text-foregroundMuted dark:text-primary-foreground/50 mt-1">
             We have sent a 6-digit code to your email address{" "}
-            <Text className="font-PoppinsMedium text-foreground dark:text-primary-foreground">
-              {email}
-            </Text>
+            <Text className="font-PoppinsMedium text-foreground dark:text-primary-foreground"></Text>
             to confirm it belongs to you. Enter the code below to reset your
             password.
           </Text>

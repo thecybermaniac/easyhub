@@ -2,7 +2,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { Text as RText } from "@/components/ui/text";
-import usePasswordResetStore from "@/store/password-reset";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import React, { useState } from "react";
@@ -13,14 +12,13 @@ const ForgotPassword = () => {
   const colorScheme = useColorScheme();
   const isDarkMode = colorScheme === "dark";
   const [email, setEmail] = useState("");
-  const { setEmail: setUserEmail } = usePasswordResetStore();
 
-  function handleReset() {
-    if (!email) return;
+  // function handleReset() {
+  //   if (!email) return;
 
-    setUserEmail(email);
-    router.push("/(auth)/password-reset/verify-email");
-  }
+  //   setUserEmail(email);
+  //   router.push("/(auth)/password-reset/verify-email");
+  // }
 
   return (
     <SafeAreaView className="bg-background dark:bg-background-dark h-full">
@@ -67,12 +65,7 @@ const ForgotPassword = () => {
                 onChange={(e) => setEmail(e.nativeEvent.text)}
               />
             </View>
-            <Button
-              size="lg"
-              className="mt-10"
-              disabled={!email}
-              onPress={handleReset}
-            >
+            <Button size="lg" className="mt-10" disabled={!email}>
               <RText className="font-PoppinsSemiBold">Reset Password</RText>
             </Button>
           </View>

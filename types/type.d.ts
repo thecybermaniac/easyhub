@@ -9,3 +9,19 @@ declare interface Transaction {
   date: string;
   amount: string;
 }
+
+declare interface User {
+  id: string;
+  name: string;
+  email: string;
+  balance: string;
+  refCode: string;
+  invitedCode: string;
+  avatar: string;
+  phone: string;
+}
+
+declare interface UserStore {
+  user: User | null;
+  setUser: (user: User) => void;
+}
