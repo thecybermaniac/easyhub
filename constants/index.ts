@@ -1,19 +1,41 @@
+import bank from "@/assets/icons/bank.png";
+import card from "@/assets/icons/card.png";
 import convertDark from "@/assets/icons/convert-dark.png";
 import convert from "@/assets/icons/convert.png";
 import graduationDark from "@/assets/icons/graduation-dark.png";
 import graduation from "@/assets/icons/graduation.png";
 import phoneDark from "@/assets/icons/phone-dark.png";
 import phone from "@/assets/icons/phone.png";
+import smartphone from "@/assets/icons/smartphone.png";
+import wallet from "@/assets/icons/wallet.png";
 import wifiDark from "@/assets/icons/wifi-dark.png";
 import wifi from "@/assets/icons/wifi.png";
 import flag from "@/assets/images/flag.jpg";
+import flutterwaveDark from "@/assets/images/flutterwave-dark.png";
+import flutterwave from "@/assets/images/flutterwave.png";
 import logoDark from "@/assets/images/logo-dark.png";
+import logoMiniDark from "@/assets/images/logo-mini-dark.png";
+import logoMini from "@/assets/images/logo-mini.png";
 import logo from "@/assets/images/logo.png";
+import opay from "@/assets/images/opay.png";
+import palmpayDark from "@/assets/images/palmpay-dark.png";
+import palmpay from "@/assets/images/palmpay.png";
+import paystackDark from "@/assets/images/paystack-dark.png";
+import paystack from "@/assets/images/paystack.png";
 
 export const images = {
   logo,
   logoDark,
   flag,
+  opay,
+  paystack,
+  paystackDark,
+  palmpay,
+  palmpayDark,
+  logoMini,
+  logoMiniDark,
+  flutterwave,
+  flutterwaveDark,
 };
 
 export const icons = {
@@ -25,6 +47,10 @@ export const icons = {
   graduationDark,
   convert,
   convertDark,
+  card,
+  wallet,
+  bank,
+  smartphone,
 };
 
 export type IconBase = "wifi" | "phone" | "graduation" | "convert";

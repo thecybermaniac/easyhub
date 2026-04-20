@@ -62,3 +62,41 @@ export const transactions: Transaction[] = [
     amount: "3000",
   },
 ];
+
+export const popularDepositMethods = [
+  {
+    name: "opay",
+    image: "opay",
+  },
+  {
+    name: "palmpay",
+    image: "palmpay",
+  },
+  {
+    name: "paystack",
+    image: "paystack",
+  },
+  {
+    name: "flutterwave",
+    image: "flutterwave",
+  },
+];
+
+export const depositMethodCategories = [
+  {
+    label: "card",
+    icon: "card",
+  },
+  {
+    label: "digital wallet",
+    icon: "wallet",
+  },
+  {
+    label: "bank transfer",
+    icon: "bank",
+  },
+  {
+    label: "USSD",
+    icon: "smartphone",
+  },
+];
