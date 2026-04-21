@@ -5,6 +5,7 @@ import { Platform, Text, TextInput, View } from "react-native";
 function Input({
   className,
   placeholder,
+  placeholderClassName,
   placeholderPosition,
   value,
   onChangeText,
@@ -21,6 +22,7 @@ function Input({
               "font-PoppinsMedium top-3.5 left-16 text-base",
             placeholderPosition === "lg" &&
               "font-PoppinsMedium top-3.5 left-[7rem] text-base",
+            placeholderClassName,
           )}
         >
           {placeholder}

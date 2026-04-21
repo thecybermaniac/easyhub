@@ -65,20 +65,28 @@ export const transactions: Transaction[] = [
 
 export const popularDepositMethods = [
   {
-    name: "opay",
-    image: "opay",
-  },
-  {
     name: "palmpay",
     image: "palmpay",
+    href: {
+      category: "digital wallet",
+      tab: "palmpay",
+    },
+  },
+  {
+    name: "opay",
+    image: "opay",
+    href: {
+      category: "digital wallet",
+      tab: "opay",
+    },
   },
   {
     name: "paystack",
     image: "paystack",
-  },
-  {
-    name: "flutterwave",
-    image: "flutterwave",
+    href: {
+      category: "card",
+      tab: "palmpay",
+    },
   },
 ];
 
@@ -86,17 +94,21 @@ export const depositMethodCategories = [
   {
     label: "card",
     icon: "card",
+    link: "card",
   },
   {
     label: "digital wallet",
     icon: "wallet",
+    link: "digital wallet",
   },
   {
     label: "bank transfer",
     icon: "bank",
+    link: "bank transfer",
   },
   {
     label: "USSD",
     icon: "smartphone",
+    link: "USSD",
   },
 ];

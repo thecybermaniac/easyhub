@@ -82,6 +82,11 @@ const Fund = () => {
                   activeOpacity={0.8}
                   key={item.name}
                   className="bg-white dark:bg-background-brandDark py-2 w-28 rounded-xl shadow-sm h-14"
+                  onPress={() =>
+                    router.push(
+                      `/(root)/fund-detail?category=${item.href.category}&tab=${item.href.tab}`,
+                    )
+                  }
                 >
                   <Image
                     source={getImageSource(item.image, isDarkMode)}
@@ -116,6 +121,9 @@ const Fund = () => {
                     borderBottomWidth: 0.3,
                     borderBottomColor: "#595F67",
                   }}
+                  onPress={() =>
+                    router.push(`/(root)/fund-detail?category=${cat.link}`)
+                  }
                 >
                   <View className="flex flex-row gap-6 items-center">
                     <Image
