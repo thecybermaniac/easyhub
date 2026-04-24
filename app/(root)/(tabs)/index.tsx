@@ -219,7 +219,7 @@ const HomeScreen = () => {
             </Text>
           </View>
           <Text className="text-foreground dark:text-primary-foreground text-3xl font-RobotoBold tracking-wider">
-            ₦{Number(user?.balance || 0).toFixed(2)}
+            ₦{Number(user?.balance || 0).toLocaleString()}.00
           </Text>
         </View>
 

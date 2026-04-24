@@ -6,7 +6,7 @@ import { Text as RText } from "@/components/ui/text";
 import VerifyEmail from "@/components/VerifyEmailScreen";
 import { appwriteConfig, db } from "@/lib/appwrite/config";
 import { cn } from "@/lib/utils";
-import { useAuth, useSignUp } from "@clerk/expo";
+import { useSignUp } from "@clerk/expo";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import React, { useState } from "react";
@@ -23,7 +23,6 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 const SignUp = () => {
   const { signUp } = useSignUp();
-  const { isSignedIn } = useAuth();
   const colorScheme = useColorScheme();
   const isDarkMode = colorScheme === "dark";
   const [showPassword, setShowPassword] = useState(false);

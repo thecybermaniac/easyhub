@@ -2,10 +2,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { Text as RText } from "@/components/ui/text";
+import { useSignIn } from "@clerk/expo";
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import React, { useState } from "react";
 import {
+  Keyboard,
   ScrollView,
   Text,
   TouchableOpacity,
@@ -15,14 +17,46 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const SignIn = () => {
+  const { signIn } = useSignIn();
   const [user, setUser] = useState({
-    phoneNumber: "",
+    email: "",
     password: "",
   });
   const [showPassword, setShowPassword] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
 
   const colorScheme = useColorScheme();
   const isDarkMode = colorScheme === "dark";
+
+  const handleSignIn = async () => {
+    Keyboard.dismiss();
+    setIsLoading(true);
+
+    const { error } = await signIn.password({
+      emailAddress: user.email,
+      password: user.password,
+    });
+
+    if (error) {
+      console.error(JSON.stringify(error, null, 2));
+      setIsLoading(false);
+      return;
+    }
+
+    if (signIn.status === "complete") {
+      await signIn.finalize({
+        navigate: ({ session }) => {
+          if (session?.currentTask) {
+            console.log(session?.currentTask);
+            return;
+          }
+
+          setIsLoading(false);
+          router.replace("/(root)/(tabs)");
+        },
+      });
+    }
+  };
   return (
     <SafeAreaView className="bg-background dark:bg-background-dark h-full">
       <ScrollView keyboardShouldPersistTaps="handled">
@@ -37,7 +71,7 @@ const SignIn = () => {
             <View className="flex flex-col gap-10">
               <View className="relative">
                 <MaterialIcons
-                  name="phone"
+                  name="mail"
                   size={20}
                   className="absolute z-10 top-3 left-3"
                   color={isDarkMode ? "white" : "black"}
@@ -48,19 +82,14 @@ const SignIn = () => {
                 />
                 <Input
                   key={colorScheme}
-                  placeholder="Enter your phone number."
-                  keyboardType="numeric"
-                  maxLength={11}
+                  placeholder="Enter your email."
                   className="pl-16"
                   placeholderPosition="md"
-                  value={user?.phoneNumber}
+                  value={user?.email}
                   onChange={(e) => {
-                    // Remove any non-digit characters
-                    const digitsOnly = e.nativeEvent.text.replace(/\D/g, "");
-
                     setUser({
                       ...user,
-                      phoneNumber: digitsOnly,
+                      email: e.nativeEvent.text,
                     });
                   }}
                 />
@@ -115,9 +144,12 @@ const SignIn = () => {
               <Button
                 size="lg"
                 className="mt-8"
-                disabled={!user.phoneNumber || !user.password}
+                disabled={!user.email || !user.password || isLoading}
+                onPress={handleSignIn}
               >
-                <RText className="font-PoppinsSemiBold">Sign In</RText>
+                <RText className="font-PoppinsSemiBold">
+                  {isLoading ? "Signing In..." : "Sign In"}
+                </RText>
               </Button>
             </View>
             <TouchableOpacity
