@@ -5,7 +5,6 @@ import { Text as RText } from "@/components/ui/text";
 import { images } from "@/constants";
 import { functions } from "@/lib/appwrite/config";
 import { useUserStore } from "@/store/user-store";
-import { User as UserProp } from "@/types/type";
 import { useUser } from "@clerk/expo";
 import * as Clipboard from "expo-clipboard";
 import { router } from "expo-router";
@@ -87,17 +86,6 @@ const Fund = () => {
 
           if (result.success) {
             console.log("Balance updated:", result.balance);
-            const updatedUser: UserProp = {
-              id: user?.id!,
-              name: dbUser?.name ?? "",
-              email: dbUser?.email ?? "",
-              refCode: dbUser?.refCode ?? "",
-              invitedCode: dbUser?.invitedCode ?? "",
-              avatar: dbUser?.avatar ?? "",
-              phone: dbUser?.phone ?? "",
-              balance: result.balance,
-            };
-            setUser(updatedUser);
             router.replace("/");
           } else {
             console.error("Verification failed:", result.message);
@@ -111,8 +99,6 @@ const Fund = () => {
       },
     });
   };
-  // Paystack expects amount in kobo (multiply USD cents or naira by 100)
-  const amountInKobo = parseFloat(amount || "0") * 100;
 
   return (
     <SafeAreaView className="bg-background dark:bg-background-dark">

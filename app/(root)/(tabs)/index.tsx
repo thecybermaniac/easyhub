@@ -227,6 +227,7 @@ const HomeScreen = () => {
           <TouchableOpacity
             className="flex flex-col items-center gap-1"
             activeOpacity={0.8}
+            onPress={() => router.push("/(root)/topup")}
           >
             <Ionicons
               name="add-circle-outline"
