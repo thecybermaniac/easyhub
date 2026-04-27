@@ -1,10 +1,7 @@
-import OnboardingImage1Dark from "@/assets/images/onboarding-image-1-dark.svg";
 import OnboardingImage1 from "@/assets/images/onboarding-image-1.svg";
-import OnboardingImage2Dark from "@/assets/images/onboarding-image-2-dark.svg";
 import OnboardingImage2 from "@/assets/images/onboarding-image-2.svg";
-import OnboardingImage3Dark from "@/assets/images/onboarding-image-3-dark.svg";
 import OnboardingImage3 from "@/assets/images/onboarding-image-3.svg";
-import { Button } from "@/components/ui/button";
+import CustomButton from "@/components/CustomButton";
 import { Text } from "@/components/ui/text";
 import { images } from "@/constants";
 import { router } from "expo-router";
@@ -17,58 +14,44 @@ const Onboarding = () => {
   const isDarkMode = colorScheme === "dark";
 
   return (
-    <SafeAreaView className="bg-background dark:bg-background-dark h-full">
-      <View className="-mt-10 w-full h-[480px] bg-background-brand dark:bg-background-brandDark">
-        {/* Logo */}
-        <Image
-          source={isDarkMode ? images.logoDark : images.logo}
-          className="w-28 h-28 mx-auto my-5"
-          resizeMode="contain"
-        />
-        <View className="relative h-full">
-          <View className="absolute -top-4 left-16">
-            {isDarkMode ? (
-              <OnboardingImage1Dark className="w-full h-64" />
-            ) : (
-              <OnboardingImage1 className="w-full h-64" />
-            )}
-          </View>
-          <View className="absolute -top-8 right-24">
-            {isDarkMode ? (
-              <OnboardingImage2Dark className="w-full h-64" />
-            ) : (
-              <OnboardingImage2 className="w-full h-64" />
-            )}
-          </View>
-          <View className="absolute top-24 left-10">
-            {isDarkMode ? (
-              <OnboardingImage3Dark className="w-full h-64" />
-            ) : (
-              <OnboardingImage3 className="w-full h-64" />
-            )}
-          </View>
+    <SafeAreaView className="bg-green-800 flex-1">
+      {/* Logo */}
+      <Image
+        source={images.logoDark}
+        className="w-28 h-28 mx-auto -mt-4"
+        resizeMode="contain"
+      />
+      <View className="relative h-80 mt-10">
+        <View className="absolute -top-4 left-16">
+          <OnboardingImage1 className="w-full h-64" />
+        </View>
+        <View className="absolute -top-8 right-24">
+          <OnboardingImage2 className="w-full h-64" />
+        </View>
+        <View className="absolute top-24 left-10">
+          <OnboardingImage3 className="w-full h-64" />
         </View>
       </View>
-      <View className="pt-14 px-5">
-        <Text className="text-4xl font-IBMPlexSansSemiBold text-center dark:text-primary-foreground">
-          Easily Topup & Pay Bills
+      <View className="relative px-6 mt-4">
+        <Text className="text-3xl font-IBMPlexSansSemiBold text-center dark:text-primary-foreground">
+          All Your Bills, One Simple App
         </Text>
         <Text className="text-base font-PoppinsRegular text-foregroundMuted text-center mt-2 dark:text-primary-foreground/50">
-          Buy cheap data and airtime, convert airtime to cash, and pay bills in
-          seconds. Zero additonal fees.
+          Buy affordable data and airtime, convert airtime to cash, and pay for
+          essential services in seconds. Fast, reliable, and completely
+          transparent — no hidden charges.
         </Text>
-        <View className="mt-16">
-          <Button size="lg" onPress={() => router.replace("/(auth)/sign-in")}>
-            <Text className="font-PoppinsSemiBold">Login</Text>
-          </Button>
-          <Button
-            size="lg"
-            variant="outline"
-            className="mt-2"
-            onPress={() => router.replace("/(auth)/sign-up")}
-          >
-            <Text className="font-PoppinsSemiBold">Sign Up</Text>
-          </Button>
+        <View className="mt-10 flex flex-col gap-2">
+          <CustomButton
+            label="Sign Up"
+            onPress={() => router.push("/(auth)/sign-up")}
+          />
+          <CustomButton
+            label="Log In"
+            onPress={() => router.push("/(auth)/sign-in")}
+            containerClassName="bg-transparent border border-white"
+            textClassName="text-white"
+          />
         </View>
       </View>
     </SafeAreaView>

@@ -3,7 +3,7 @@ import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { Text as RText } from "@/components/ui/text";
 import { images } from "@/constants";
-import { functions } from "@/lib/appwrite/config";
+import { appwriteConfig, db } from "@/lib/appwrite/config";
 import { useUserStore } from "@/store/user-store";
 import { useUser } from "@clerk/expo";
 import * as Clipboard from "expo-clipboard";
@@ -25,11 +25,10 @@ import {
   useColorScheme,
   View,
 } from "react-native";
-import { ExecutionMethod } from "react-native-appwrite";
 import { PaystackProvider, usePaystack } from "react-native-paystack-webview";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-const PAYSTACK_PUBLIC_KEY = "pk_test_b5e4701de06efa964a1f3e9fa331456d33f7e408"; // 🔑 replace with your key
+const PAYSTACK_PUBLIC_KEY = process.env.EXPO_PUBLIC_PAYSTACK_PUBLIC_KEY!; // 🔑 replace with your key
 const CUSTOMER_EMAIL = "customer@example.com"; // pull from your auth/user context
 
 const Fund = () => {
@@ -55,47 +54,53 @@ const Fund = () => {
   const handleContinue = () => {
     popup.checkout({
       email: CUSTOMER_EMAIL,
-      amount: parseFloat(amount), // convert to kobo
+      amount: parseFloat(amount),
       onSuccess: async (res) => {
-        console.log("Response: ", res);
+        console.log("[fund] Paystack success:", res.reference);
         try {
-          const execution = await functions.createExecution({
-            functionId: "69ea1426002edaca2a4f",
-            body: JSON.stringify({
-              reference: res.reference,
-              userId: user?.id,
-            }),
-            async: false,
-            xpath: "/",
-            method: ExecutionMethod.POST,
+          // ── Step 1: Verify payment server-side ─────────────────
+          const response = await fetch("/api/paystack/verify", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ reference: res.reference }),
           });
 
-          console.log("Raw execution response:", execution); // log this and share what you see
+          const result = await response.json();
 
-          if (!execution.responseBody) {
-            console.error(
-              "Empty response body. Status:",
-              execution.status,
-              "| Errors:",
-              execution.errors,
-            );
+          if (!result.success) {
+            console.error("[fund] Verification failed:", result.message);
             return;
           }
 
-          const result = JSON.parse(execution.responseBody);
+          const depositAmount = result.transaction.amount;
+          console.log("[fund] Verified deposit:", depositAmount);
 
-          if (result.success) {
-            console.log("Balance updated:", result.balance);
-            router.replace("/");
-          } else {
-            console.error("Verification failed:", result.message);
-          }
+          // ── Step 2: Update balance client-side via Appwrite ────
+          const currentBalance = parseFloat(dbUser?.balance ?? "0");
+          const newBalance = currentBalance + depositAmount;
+
+          await db.updateRow({
+            databaseId: appwriteConfig.dbId,
+            tableId: "users",
+            rowId: user!.id,
+            data: { balance: newBalance.toString() },
+          });
+
+          // ── Step 3: Update local store & navigate ──────────────
+          setUser({ ...dbUser!, balance: newBalance.toString() });
+          console.log(
+            "[fund] Balance updated:",
+            currentBalance,
+            "→",
+            newBalance,
+          );
+          router.replace("/");
         } catch (err) {
-          console.error("Function call error:", err);
+          console.error("[fund] Error:", err);
         }
       },
       onCancel: () => {
-        console.log("Payment cancelled");
+        console.log("[fund] Payment cancelled");
       },
     });
   };

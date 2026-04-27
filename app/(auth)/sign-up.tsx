@@ -170,7 +170,7 @@ const SignUp = () => {
   }
 
   return (
-    <SafeAreaView className="bg-background dark:bg-background-dark h-full">
+    <SafeAreaView className="bg-background/20 dark:bg-background-dark h-full">
       <ScrollView keyboardShouldPersistTaps="always">
         <View className="py-10 px-5">
           <Text className="text-3xl font-IBMPlexSansSemiBold dark:text-primary-foreground">

@@ -1,7 +1,8 @@
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Text as RText } from "@/components/ui/text";
-import { functions } from "@/lib/appwrite/config";
+import { appwriteConfig, db } from "@/lib/appwrite/config"; // your existing Appwrite client
+import { useUserStore } from "@/store/user-store";
 import { useUser } from "@clerk/expo";
 import axios from "axios";
 import { router } from "expo-router";
@@ -39,11 +40,10 @@ type VtuVariation = {
   service_id: string;
   data_plan: string;
   price: string;
-  availability: string; // "Available" | "Not Available"
+  availability: string;
 };
 
 // ─── Carrier helpers ──────────────────────────────────────────────────────────
-/** Maps a carrier name (from Veriphone) → vtu.ng service_id */
 const getCarrierSlug = (carrier: string): string | null => {
   const c = carrier.toLowerCase();
   if (c.includes("mtn")) return "mtn";
@@ -199,6 +199,7 @@ const PhoneInputBlock = ({
 // ─── Airtime tab ──────────────────────────────────────────────────────────────
 const AirtimeTab = () => {
   const { user } = useUser();
+  const { user: dbUser, setUser } = useUserStore();
   const isDarkMode = useColorScheme() === "dark";
   const {
     phoneNumber,
@@ -224,25 +225,42 @@ const AirtimeTab = () => {
 
     setIsLoading(true);
     try {
-      const execution = await functions.createExecution({
-        functionId: "69ed42e70027682bf61e",
+      // ── Step 1: Purchase airtime via API route ─────────────────
+      const response = await fetch("/api/topup/airtime", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           phone: phoneNumber,
           amount: Number(amount),
           network_id: getCarrierSlug(carrierInfo.carrier) ?? "mtn",
-          userId: user?.id,
         }),
-        async: false,
       });
-      const result = JSON.parse(execution.responseBody);
-      if (result.success) {
-        router.push("/(root)/(tabs)");
-      } else {
+
+      const result = await response.json();
+
+      if (!result.success) {
         alert(result.message ?? "Airtime purchase failed.");
+        return;
       }
+
+      // ── Step 2: Deduct balance client-side ─────────────────────
+      const currentBalance = parseFloat(dbUser?.balance ?? "0");
+      const newBalance = currentBalance - Number(amount);
+
+      await db.updateRow({
+        databaseId: appwriteConfig.dbId,
+        tableId: "users",
+        rowId: user!.id,
+        data: { balance: newBalance.toString() },
+      });
+
+      // ── Step 3: Update local store & navigate ──────────────────
+      setUser({ ...dbUser!, balance: newBalance.toString() });
+      console.log("[airtime] Done. New balance:", newBalance);
+      router.push("/(root)/(tabs)");
     } catch (err: any) {
       alert("Something went wrong. Please try again.");
-      console.error(err);
+      console.error("[airtime] Error:", err);
     } finally {
       setIsLoading(false);
     }
@@ -349,6 +367,7 @@ const AirtimeTab = () => {
 // ─── Data tab ─────────────────────────────────────────────────────────────────
 const DataTab = () => {
   const { user } = useUser();
+  const { user: dbUser, setUser } = useUserStore();
   const isDarkMode = useColorScheme() === "dark";
   const {
     phoneNumber,
@@ -366,7 +385,6 @@ const DataTab = () => {
 
   const carrierSlug = carrierInfo ? getCarrierSlug(carrierInfo.carrier) : null;
 
-  // Fetch available plans from vtu.ng, filtered to availability === "Available"
   const fetchPlans = useCallback(async (serviceId: string) => {
     setIsFetchingPlans(true);
     setPlansError(null);
@@ -375,9 +393,7 @@ const DataTab = () => {
     try {
       const res = await axios.get<{ code: string; data: VtuVariation[] }>(
         VTU_DATA_URL,
-        {
-          params: { service_id: serviceId },
-        },
+        { params: { service_id: serviceId } },
       );
       if (res.data.code !== "success")
         throw new Error("Non-success response from vtu.ng");
@@ -394,7 +410,6 @@ const DataTab = () => {
     }
   }, []);
 
-  // Re-fetch whenever carrier changes
   useEffect(() => {
     if (carrierSlug) {
       fetchPlans(carrierSlug);
@@ -412,28 +427,44 @@ const DataTab = () => {
 
     setIsLoading(true);
     try {
-      const execution = await functions.createExecution({
-        functionId: "69ed42e70027682bf61e",
+      // ── Step 1: Purchase data via API route ────────────────────
+      const response = await fetch("/api/topup/data", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           phone: phoneNumber,
           variation_id: selectedPlan.variation_id,
           plan_name: selectedPlan.data_plan,
-          amount: Number(selectedPlan.price),
           network_id: carrierSlug ?? "mtn",
-          type: "data",
-          userId: user?.id,
         }),
-        async: false,
       });
-      const result = JSON.parse(execution.responseBody);
-      if (result.success) {
-        router.push("/(root)/(tabs)");
-      } else {
+
+      const result = await response.json();
+
+      if (!result.success) {
         alert(result.message ?? "Data purchase failed.");
+        return;
       }
+
+      // ── Step 2: Deduct balance client-side ─────────────────────
+      const purchaseAmount = Number(selectedPlan.price);
+      const currentBalance = parseFloat(dbUser?.balance ?? "0");
+      const newBalance = currentBalance - purchaseAmount;
+
+      await db.updateRow({
+        databaseId: appwriteConfig.dbId,
+        tableId: "users",
+        rowId: user!.id,
+        data: { balance: newBalance.toString() },
+      });
+
+      // ── Step 3: Update local store & navigate ──────────────────
+      setUser({ ...dbUser!, balance: newBalance.toString() });
+      console.log("[data] Done. New balance:", newBalance);
+      router.push("/(root)/(tabs)");
     } catch (err: any) {
       alert("Something went wrong. Please try again.");
-      console.error(err);
+      console.error("[data] Error:", err);
     } finally {
       setIsLoading(false);
     }
@@ -450,10 +481,9 @@ const DataTab = () => {
         isDarkMode={isDarkMode}
       />
 
-      {/* ── Plans section — only rendered once carrier is confirmed ── */}
+      {/* Plans section */}
       {carrierInfo && (
         <View className="gap-3">
-          {/* Section header with refresh */}
           <View className="flex-row items-center justify-between">
             <Text className="text-sm font-PoppinsSemiBold text-gray-600 dark:text-gray-300">
               Available Plans
@@ -475,7 +505,6 @@ const DataTab = () => {
             )}
           </View>
 
-          {/* Loading state */}
           {isFetchingPlans && (
             <View className="items-center py-10 gap-3">
               <ActivityIndicator size="large" color="#6366f1" />
@@ -485,7 +514,6 @@ const DataTab = () => {
             </View>
           )}
 
-          {/* Error / empty state */}
           {plansError && !isFetchingPlans && (
             <TouchableOpacity
               activeOpacity={0.8}
@@ -502,7 +530,6 @@ const DataTab = () => {
             </TouchableOpacity>
           )}
 
-          {/* Plans grid */}
           {!isFetchingPlans && plans.length > 0 && (
             <View className="flex-row flex-wrap gap-3">
               {plans.map((plan) => {
@@ -519,7 +546,6 @@ const DataTab = () => {
                         : "bg-gray-50 dark:bg-background-brandDark border-gray-100 dark:border-gray-700"
                     }`}
                   >
-                    {/* Plan name as returned by the API */}
                     <View className="flex-row items-center gap-1.5 mb-2">
                       <Wifi
                         size={14}
@@ -542,8 +568,6 @@ const DataTab = () => {
                         {plan.data_plan}
                       </Text>
                     </View>
-
-                    {/* Price */}
                     <Text
                       className={`text-base font-PoppinsBold mt-auto ${
                         isSelected
@@ -561,7 +585,6 @@ const DataTab = () => {
         </View>
       )}
 
-      {/* Empty state before phone entry */}
       {!carrierInfo && !isValidating && phoneNumber.length < 11 && (
         <View className="items-center justify-center py-10 gap-2">
           <Wifi size={44} color={isDarkMode ? "#374151" : "#e5e7eb"} />
@@ -640,7 +663,6 @@ const Topup = () => {
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         className="flex-1"
       >
-        {/* Header */}
         <View className="flex flex-row items-center p-4 bg-white dark:bg-background-brandDark border-b border-gray-100 dark:border-gray-800">
           <TouchableOpacity
             activeOpacity={0.8}
@@ -654,7 +676,6 @@ const Topup = () => {
           </TouchableOpacity>
         </View>
 
-        {/* Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1">
           <View className="bg-white dark:bg-background-brandDark px-5 pt-4 pb-3 border-b border-gray-100 dark:border-gray-800">
             <TabsList className="flex-row bg-gray-100 dark:bg-gray-800 rounded-xl p-1">
