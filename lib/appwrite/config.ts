@@ -1,4 +1,4 @@
-import { Client, Functions, TablesDB } from "react-native-appwrite";
+import { Account, Client, Functions, TablesDB } from "react-native-appwrite";
 
 export const appwriteConfig = {
   endpoint: process.env.EXPO_PUBLIC_APPWRITE_ENDPOINT!,
@@ -15,3 +15,4 @@ client
 
 export const db = new TablesDB(client);
 export const functions = new Functions(client);
+export const account = new Account(client);

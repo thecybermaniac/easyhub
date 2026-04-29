@@ -28,7 +28,7 @@ module.exports = {
         input: 'hsl(var(--input))',
         ring: 'hsl(var(--ring))',
         background: {
-          DEFAULT: '#F8F8F8',
+          DEFAULT: '#dcdadaa8',
           dark: "#131619",
           brand: '#F9EFE5',
           brandDark: "#0D0F10"
@@ -38,6 +38,10 @@ module.exports = {
         primary: {
           DEFAULT: '#000000',
           foreground: '#F8F8F8',
+        },
+        brand: {
+          DEFAULT: '#065f46',
+          light: '#166534'
         },
         secondary: {
           DEFAULT: 'hsl(var(--secondary))',

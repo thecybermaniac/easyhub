@@ -1,12 +1,15 @@
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import CustomButton from "@/components/CustomButton";
+import CustomInput from "@/components/CustomInput";
 import { Separator } from "@/components/ui/separator";
-import { Text as RText } from "@/components/ui/text";
-import { useSignIn } from "@clerk/expo";
-import { Ionicons, MaterialIcons } from "@expo/vector-icons";
+import { images } from "@/constants";
+import { ToastContext } from "@/constants/toast/ToastContext";
+import { googleOAuth } from "@/lib/auth";
+import { useSignIn, useSSO } from "@clerk/expo";
 import { router } from "expo-router";
-import React, { useState } from "react";
+import { LockIcon, MailIcon } from "lucide-react-native";
+import React, { useCallback, useContext, useState } from "react";
 import {
+  Image,
   Keyboard,
   ScrollView,
   Text,
@@ -16,29 +19,33 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-const SignIn = () => {
+const SignUp = () => {
   const { signIn } = useSignIn();
-  const [user, setUser] = useState({
+  const { startSSOFlow } = useSSO();
+  const colorScheme = useColorScheme();
+  const isDarkMode = colorScheme === "dark";
+  const { showToast } = useContext(ToastContext);
+  const [formData, setFormData] = useState({
     email: "",
     password: "",
   });
-  const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-
-  const colorScheme = useColorScheme();
-  const isDarkMode = colorScheme === "dark";
 
   const handleSignIn = async () => {
     Keyboard.dismiss();
     setIsLoading(true);
 
     const { error } = await signIn.password({
-      emailAddress: user.email,
-      password: user.password,
+      emailAddress: formData.email,
+      password: formData.password,
     });
 
     if (error) {
-      console.error(JSON.stringify(error, null, 2));
+      showToast({
+        type: "error",
+        title: "Sign-in failed",
+        description: error.message,
+      });
       setIsLoading(false);
       return;
     }
@@ -47,7 +54,11 @@ const SignIn = () => {
       await signIn.finalize({
         navigate: ({ session }) => {
           if (session?.currentTask) {
-            console.log(session?.currentTask);
+            showToast({
+              type: "error",
+              title: "Sign-in failed",
+              description: "Please complete the verification process.",
+            });
             return;
           }
 
@@ -57,81 +68,61 @@ const SignIn = () => {
       });
     }
   };
-  return (
-    <SafeAreaView className="bg-background dark:bg-background-dark h-full">
-      <ScrollView keyboardShouldPersistTaps="handled">
-        <View className="py-10 px-5">
-          <Text className="text-3xl font-IBMPlexSansSemiBold dark:text-primary-foreground">
-            Welcome Back
-          </Text>
-          <Text className="text-base font-PoppinsRegular text-foregroundMuted dark:text-primary-foreground/50 mt-1">
-            Login to your EasyHub account to continue
-          </Text>
-          <View className="mt-10">
-            <View className="flex flex-col gap-10">
-              <View className="relative">
-                <MaterialIcons
-                  name="mail"
-                  size={20}
-                  className="absolute z-10 top-3 left-3"
-                  color={isDarkMode ? "white" : "black"}
-                />
-                <Separator
-                  orientation="vertical"
-                  className="absolute z-10 top-3 left-12 h-6"
-                />
-                <Input
-                  key={colorScheme}
-                  placeholder="Enter your email."
-                  className="pl-16"
-                  placeholderPosition="md"
-                  value={user?.email}
-                  onChange={(e) => {
-                    setUser({
-                      ...user,
-                      email: e.nativeEvent.text,
-                    });
-                  }}
-                />
-              </View>
 
+  const handleGoogleSignIn = useCallback(async () => {
+    try {
+      const result = await googleOAuth(startSSOFlow);
+
+      if (result.code === "session_exists" || result.code === "success") {
+        router.push("/(root)/(tabs)");
+      }
+    } catch (error) {
+      console.log(error);
+    }
+  }, []);
+
+  return (
+    <SafeAreaView className="bg-background dark:bg-background-brandDark h-full">
+      <ScrollView keyboardShouldPersistTaps="handled">
+        <View className="py-6 px-5 w-full">
+          <View className="flex flex-row items-center justify-between">
+            <View>
+              <Text className="text-3xl font-IBMPlexSansSemiBold dark:text-primary-foreground">
+                Welcome Back
+              </Text>
+              <Text className="text-base font-PoppinsRegular text-foregroundMuted dark:text-primary-foreground/50 mt-1">
+                Login to your account to continue
+              </Text>
+            </View>
+            <Image source={images.logoMiniDarkGreen} className="w-10 h-10" />
+          </View>
+
+          <View className="mt-6">
+            <View className="flex flex-col gap-3">
+              <CustomInput
+                label="Email"
+                value={formData.email}
+                placeholder="john.doe@example.com"
+                icon={MailIcon}
+                keyboardType="email-address"
+                onChangeText={(text) =>
+                  setFormData({ ...formData, email: text })
+                }
+              />
               <View className="relative">
-                <Ionicons
-                  name="lock-closed"
-                  size={20}
-                  className="absolute z-10 top-3 left-3"
-                  color={isDarkMode ? "white" : "black"}
-                />
-                <Separator
-                  orientation="vertical"
-                  className="absolute z-10 top-3 left-12 h-6"
-                />
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="absolute right-2 top-1 z-10"
-                  onPress={() => setShowPassword(!showPassword)}
-                >
-                  <Ionicons
-                    name={showPassword ? "eye-off" : "eye"}
-                    size={20}
-                    color={isDarkMode ? "white" : "black"}
-                  />
-                </Button>
-                <Input
-                  key={colorScheme}
-                  placeholder="Enter your password"
-                  className="pl-16 pr-14"
-                  placeholderPosition="md"
-                  secureTextEntry={!showPassword}
-                  value={user.password}
-                  onChange={(e) =>
-                    setUser({ ...user, password: e.nativeEvent.text })
+                <CustomInput
+                  label="Password"
+                  value={formData.password}
+                  placeholder="••••••••"
+                  icon={LockIcon}
+                  secureTextEntry
+                  onChangeText={(text) =>
+                    setFormData({ ...formData, password: text })
                   }
                 />
                 <TouchableOpacity
                   activeOpacity={0.7}
-                  className="absolute -top-6 right-1"
+                  className="absolute top-0 right-1"
                   onPress={() =>
                     router.push("/(auth)/password-reset/forgot-password")
                   }
@@ -141,23 +132,38 @@ const SignIn = () => {
                   </Text>
                 </TouchableOpacity>
               </View>
-              <Button
-                size="lg"
-                className="mt-8"
-                disabled={!user.email || !user.password || isLoading}
+
+              <CustomButton
+                disabled={!formData.email || !formData.password || isLoading}
                 onPress={handleSignIn}
-              >
-                <RText className="font-PoppinsSemiBold">
-                  {isLoading ? "Signing In..." : "Sign In"}
-                </RText>
-              </Button>
+                label={isLoading ? "Signing In..." : "Sign In"}
+                containerClassName="mt-2 bg-[#065f46] rounded"
+                textClassName="text-white"
+              />
             </View>
+            {/* Oauth separator */}
+            <View className="flex flex-row mt-6 items-center gap-2 justify-center">
+              <Separator className="w-32" />
+              <Text className="dark:text-white text-primary font-PoppinsMedium">
+                OR
+              </Text>
+              <Separator className="w-32" />
+            </View>
+
+            <CustomButton
+              label="Continue with Google"
+              icon="google"
+              onPress={handleGoogleSignIn}
+              containerClassName="mt-6 rounded bg-white dark:bg-background-dark"
+              textClassName="dark:text-primary-foreground text-primary"
+            />
+
             <TouchableOpacity
               activeOpacity={0.7}
               className="mx-auto"
               onPress={() => router.push("/(auth)/sign-up")}
             >
-              <Text className="text-primary dark:text-primary-foreground font-PoppinsMedium underline mt-20 text-center text-base">
+              <Text className="text-primary dark:text-primary-foreground font-PoppinsMedium underline mt-16 text-center text-base">
                 Register Instead
               </Text>
             </TouchableOpacity>
@@ -168,4 +174,4 @@ const SignIn = () => {
   );
 };
 
-export default SignIn;
+export default SignUp;

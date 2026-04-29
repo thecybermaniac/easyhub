@@ -1,6 +1,8 @@
 import { TokenCache } from "@clerk/expo";
+import * as Linking from "expo-linking";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
+import { appwriteConfig, db } from "./appwrite/config";
 
 const createTokenCache = (): TokenCache => {
   return {
@@ -28,3 +30,52 @@ const createTokenCache = (): TokenCache => {
 // SecureStore is not supported on the web
 export const tokenCache =
   Platform.OS !== "web" ? createTokenCache() : undefined;
+
+export const googleOAuth = async (startSSOFlow: any) => {
+  try {
+    const { createdSessionId, signUp, setActive } = await startSSOFlow({
+      strategy: "oauth_google",
+      redirectUrl: Linking.createURL("/(root)/(tabs)", {
+        scheme: "vtuapp",
+      }),
+    });
+
+    if (createdSessionId) {
+      if (setActive) {
+        await setActive!({ session: createdSessionId });
+
+        if (signUp.createdUserId) {
+          await db.createRow({
+            databaseId: appwriteConfig.dbId,
+            tableId: "users",
+            rowId: signUp.createdUserId || "",
+            data: {
+              name: signUp.firstName + " " + signUp.lastName,
+              email: signUp.emailAddress,
+            },
+          });
+        }
+
+        return {
+          success: true,
+          code: "success",
+          message: "You have been successfully authenticated",
+        };
+      }
+    }
+
+    return {
+      success: false,
+      code: "failed",
+      message: "An error occurred",
+    };
+  } catch (error: any) {
+    console.log(error);
+
+    return {
+      success: false,
+      code: error.code,
+      message: error?.errors[0]?.longMessage,
+    };
+  }
+};

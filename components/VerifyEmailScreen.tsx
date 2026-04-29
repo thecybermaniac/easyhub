@@ -1,10 +1,10 @@
 import { OTPInput } from "@/components/OTPInput";
 import { Button } from "@/components/ui/button";
-import { Text as RText } from "@/components/ui/text";
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import { ScrollView, Text, useColorScheme, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import CustomButton from "./CustomButton";
 
 const VerifyEmail = ({
   handleVerify,
@@ -25,7 +25,7 @@ const VerifyEmail = ({
   const isDarkMode = colorScheme === "dark";
 
   return (
-    <SafeAreaView className="bg-background dark:bg-background-dark h-full">
+    <SafeAreaView className="bg-background dark:bg-background-brandDark h-full">
       <ScrollView keyboardShouldPersistTaps="handled">
         <Button
           variant="ghost"
@@ -54,16 +54,13 @@ const VerifyEmail = ({
 
           <View className="mt-10">
             <OTPInput onChange={(code) => setCode(code)} />
-            <Button
-              size="lg"
-              className="mt-6"
+            <CustomButton
               onPress={handleVerify}
-              disabled={code.length < 6 || loading}
-            >
-              <RText className="font-PoppinsSemiBold">
-                {loading ? "Verifying..." : "Verify"}
-              </RText>
-            </Button>
+              label={loading ? "Verifying..." : "Verify Email"}
+              disabled={code.length !== 6 || loading}
+              containerClassName="mt-6 rounded bg-brand-light dark:bg-brand"
+              textClassName="text-white"
+            />
           </View>
         </View>
       </ScrollView>

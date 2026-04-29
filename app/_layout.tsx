@@ -6,6 +6,7 @@ import * as SplashScreen from "expo-splash-screen";
 import "react-native-reanimated";
 import "../global.css";
 
+import { ToastProvider } from "@/constants/toast/ToastContext";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import { tokenCache } from "@/lib/auth";
 import { useCallback, useEffect } from "react";
@@ -57,9 +58,16 @@ export default function RootLayout() {
   }
 
   return (
-    <>
+    <ToastProvider>
       <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache}>
-        <Stack>
+        <Stack
+          screenOptions={{
+            contentStyle: {
+              backgroundColor: colorScheme === "dark" ? "black" : "white",
+            },
+            animation: "fade",
+          }}
+        >
           <Stack.Screen name="index" options={{ headerShown: false }} />
           <Stack.Screen name="(root)" options={{ headerShown: false }} />
           <Stack.Screen name="(auth)" options={{ headerShown: false }} />
@@ -70,6 +78,6 @@ export default function RootLayout() {
         translucent={false}
       />
       <PortalHost />
-    </>
+    </ToastProvider>
   );
 }

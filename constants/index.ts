@@ -13,8 +13,11 @@ import wifi from "@/assets/icons/wifi.png";
 import flag from "@/assets/images/flag.jpg";
 import flutterwaveDark from "@/assets/images/flutterwave-dark.png";
 import flutterwave from "@/assets/images/flutterwave.png";
+import google from "@/assets/images/google.png";
 import logoDark from "@/assets/images/logo-dark.png";
+import logoMiniDarkGreen from "@/assets/images/logo-mini-dark-green.png";
 import logoMiniDark from "@/assets/images/logo-mini-dark.png";
+import logoMiniGreen from "@/assets/images/logo-mini-green.png";
 import logoMini from "@/assets/images/logo-mini.png";
 import logo from "@/assets/images/logo.png";
 import opay from "@/assets/images/opay.png";
@@ -26,6 +29,8 @@ import paystack from "@/assets/images/paystack.png";
 export const images = {
   logo,
   logoDark,
+  logoMiniGreen,
+  logoMiniDarkGreen,
   flag,
   opay,
   paystack,
@@ -36,6 +41,7 @@ export const images = {
   logoMiniDark,
   flutterwave,
   flutterwaveDark,
+  google,
 };
 
 export const icons = {

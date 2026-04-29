@@ -96,8 +96,7 @@ export const OTPInput: React.FC<OTPInputProps> = ({
             autoComplete="one-time-code" // Android SMS autofill
             className={cn(
               inputClassName,
-              focusedIndex === i &&
-                "border-text-primary dark:border-primary-foreground",
+              focusedIndex === i && "border-brand-light dark:border-brand",
             )}
           />
         ))}
