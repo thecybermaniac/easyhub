@@ -32,12 +32,12 @@ const TranxCard = ({ status, icon, label, date, amount }: TranxCardProps) => {
   return (
     <TouchableOpacity
       activeOpacity={0.7}
-      className="flex flex-row bg-white dark:bg-background-brandDark p-4 rounded-xl justify-between items-center"
+      className="flex flex-row rounded-xl justify-between items-center"
     >
-      <View className="flex flex-row gap-4 items-center">
+      <View className="flex flex-row gap-2 items-start">
         <View
           className={cn(
-            "rounded-full p-2",
+            "rounded-full p-1",
             status === "pending" && "bg-orange-300/50",
             status === "successful" && "bg-green-300/50",
             status === "failed" && "bg-red-300/50",
@@ -46,21 +46,25 @@ const TranxCard = ({ status, icon, label, date, amount }: TranxCardProps) => {
           <Image
             source={isDarkMode ? icons[`${icon}Dark`] : icons[icon]}
             resizeMode="contain"
-            className="w-4 h-4"
+            className="w-3 h-3"
           />
         </View>
         <View>
-          <Text className="text-sm font-PoppinsSemiBold dark:text-primary-foreground">
+          <Text className="text-xs font-PoppinsSemiBold dark:text-primary-foreground">
             {label}
           </Text>
-          <Text className="text-xs font-PoppinsMedium text-foregroundMuted dark:text-primary-foreground/50">
+          <Text className="text-[10px] font-PoppinsRegular text-foregroundMuted dark:text-primary-foreground/50">
             {date}
           </Text>
         </View>
       </View>
       <View className="flex flex-col items-end">
-        <Text className="font-RobotoBold text-sm dark:text-primary-foreground">
-          ₦{Number(amount).toLocaleString()}
+        <Text className="font-RobotoMedium text-xs dark:text-primary-foreground tracking-wider">
+          ₦
+          {Number(amount).toLocaleString(undefined, {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          })}
         </Text>
         <Text
           className="text-xs font-PoppinsRegular capitalize"

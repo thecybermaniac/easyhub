@@ -2,33 +2,32 @@ import { Transaction } from "@/types/type";
 
 export const services = [
   {
-    title: "betting",
-    icon: "football",
+    title: "airtime",
+    icon: "call-outline",
   },
   {
-    title: "TV",
-    icon: "tv-outline",
+    title: "internet",
+    icon: "globe-outline",
+  },
+  {
+    title: "data",
+    icon: "wifi-outline",
   },
   {
     title: "education",
     icon: "book-outline",
   },
   {
-    title: "electricity",
-    icon: "bulb-sharp",
+    title: "betting",
+    icon: "football-outline",
   },
   {
-    title: "internet",
-    icon: "globe",
-  },
-
-  {
-    title: "Travel",
-    icon: "airplane",
+    title: "power",
+    icon: "bulb-outline",
   },
   {
-    title: "shop",
-    icon: "cart-outline",
+    title: "TV",
+    icon: "tv-outline",
   },
 ];
 
@@ -46,20 +45,6 @@ export const transactions: Transaction[] = [
     icon: "wifi",
     date: "April 1, 2026",
     amount: "1500",
-  },
-  {
-    status: "failed",
-    label: "JAMB 2026 PIN",
-    icon: "graduation",
-    date: "March 31, 2026",
-    amount: "1000",
-  },
-  {
-    status: "pending",
-    label: "Airtime/NGN Conversion",
-    icon: "convert",
-    date: "March 20, 2026",
-    amount: "3000",
   },
 ];
 

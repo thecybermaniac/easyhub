@@ -11,7 +11,7 @@ declare interface Transaction {
 }
 
 declare interface User {
-  id: string;
+  $id: string;
   name: string;
   email: string;
   balance: string;

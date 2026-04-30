@@ -1,7 +1,6 @@
 import CustomButton from "@/components/CustomButton";
 import { Text } from "@/components/ui/text";
 import { images } from "@/constants";
-import { cn } from "@/lib/utils";
 import { router } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -10,7 +9,6 @@ import {
   Image,
   ScrollView,
   StyleSheet,
-  TouchableOpacity,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -600,11 +598,6 @@ const Onboarding = () => {
     }
   };
 
-  const handleSkip = () => {
-    scrollRef.current?.scrollTo({ x: 0, animated: true });
-    router.push("/(auth)/sign-up");
-  };
-
   const onScroll = (e: any) => {
     const index = Math.round(e.nativeEvent.contentOffset.x / width);
     setActiveIndex(index);
@@ -617,21 +610,13 @@ const Onboarding = () => {
       <WaveLightBackground />
 
       {/* Header */}
-      <View className="flex-row items-center justify-center px-6 pt-1">
+      <View className="flex-row items-center justify-center pt-1">
         <View className="flex-1 items-start">
           <Image
             source={images.logoDark}
-            className={cn("w-20 h-20", isLast && "mx-auto")}
+            className="w-28 h-20 mx-auto"
             resizeMode="contain"
           />
-        </View>
-
-        <View className={cn("flex-1 items-end", isLast && "hidden")}>
-          <TouchableOpacity onPress={handleSkip}>
-            <Text className="font-PoppinsRegular text-sm text-emerald-200/75">
-              Skip
-            </Text>
-          </TouchableOpacity>
         </View>
       </View>
 

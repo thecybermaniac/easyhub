@@ -38,6 +38,7 @@ module.exports = {
         primary: {
           DEFAULT: '#000000',
           foreground: '#F8F8F8',
+          foregroundMuted: '#f8f8f880',
         },
         brand: {
           DEFAULT: '#065f46',

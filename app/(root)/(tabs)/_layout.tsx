@@ -18,25 +18,8 @@ const TabIcon = ({
 }) => {
   return (
     <View className="flex flex-col items-center gap-1">
-      <Icon
-        color={
-          focused
-            ? isDarkMode
-              ? "#FFFFFF"
-              : "#000000"
-            : isDarkMode
-              ? "#595F67"
-              : "#C7C7CC"
-        }
-      />
-      {focused && (
-        <View
-          className={cn(
-            "w-1 h-1 rounded-full",
-            isDarkMode ? "bg-primary-foreground" : "bg-primary",
-          )}
-        />
-      )}
+      <Icon color={focused ? "#065f46" : isDarkMode ? "#595F67" : "#C7C7CC"} />
+      {focused && <View className={cn("w-1 h-1 rounded-full bg-brand")} />}
     </View>
   );
 };
