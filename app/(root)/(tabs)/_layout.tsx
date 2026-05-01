@@ -4,7 +4,12 @@ import React, { ComponentType } from "react";
 import { HapticTab } from "@/components/haptic-tab";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import { cn } from "@/lib/utils";
-import { HomeIcon, LayoutGrid, Trophy, User2 } from "lucide-react-native";
+import {
+  HomeIcon,
+  LayoutGrid,
+  Settings,
+  Trophy
+} from "lucide-react-native";
 import { View } from "react-native";
 
 const TabIcon = ({
@@ -74,11 +79,11 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="profile"
+        name="settings"
         options={{
-          title: "Profile",
+          title: "Settings",
           tabBarIcon: ({ focused }) => (
-            <TabIcon focused={focused} icon={User2} isDarkMode={darkMode} />
+            <TabIcon focused={focused} icon={Settings} isDarkMode={darkMode} />
           ),
         }}
       />

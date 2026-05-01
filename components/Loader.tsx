@@ -306,36 +306,6 @@ export const WaveLightBackground = () => {
       {NODE_CELLS.slice(0, 18).map((node, i) => (
         <DriftNode key={node.key} cx={node.cx} cy={node.cy} index={i} />
       ))}
-
-      {/* Diagonal sweep light band */}
-      <Animated.View
-        style={[
-          StyleSheet.absoluteFillObject,
-          {
-            transform: [{ translateX: lightX }, { rotate: "-15deg" }],
-            width: width * 0.35,
-            backgroundColor: "transparent",
-          },
-        ]}
-      >
-        <Svg
-          width={width * 0.35}
-          height={height * 1.4}
-          style={{ marginTop: -height * 0.1 }}
-        >
-          <Defs>
-            <LinearGradient id="band" x1="0" y1="0" x2="1" y2="0">
-              <Stop offset="0%" stopColor="#a7f3d0" stopOpacity="0" />
-              <Stop offset="50%" stopColor="#a7f3d0" stopOpacity="0.04" />
-              <Stop offset="100%" stopColor="#a7f3d0" stopOpacity="0" />
-            </LinearGradient>
-          </Defs>
-          <Path
-            d={`M0,0 H${width * 0.35} V${height * 1.4} H0Z`}
-            fill="url(#band)"
-          />
-        </Svg>
-      </Animated.View>
     </View>
   );
 };

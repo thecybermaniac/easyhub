@@ -6,6 +6,8 @@ const MainRootLayout = () => {
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="fund" options={{ headerShown: false }} />
       <Stack.Screen name="topup" options={{ headerShown: false }} />
+      <Stack.Screen name="paystack/index" options={{ headerShown: false }} />
+      <Stack.Screen name="paystack/status" options={{ headerShown: false }} />
     </Stack>
   );
 };

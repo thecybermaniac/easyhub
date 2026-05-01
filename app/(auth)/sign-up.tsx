@@ -8,6 +8,7 @@ import { ToastContext } from "@/constants/toast/ToastContext";
 import { appwriteConfig, db } from "@/lib/appwrite/config";
 import { googleOAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
+import { useUserStore } from "@/store/user-store";
 import { useSignUp, useSSO } from "@clerk/expo";
 import { router } from "expo-router";
 import { LockIcon, MailIcon, UserIcon } from "lucide-react-native";
@@ -24,6 +25,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const SignUp = () => {
+  const { setUser } = useUserStore();
   const { signUp } = useSignUp();
   const { startSSOFlow } = useSSO();
   const colorScheme = useColorScheme();
@@ -166,6 +168,10 @@ const SignUp = () => {
           }
 
           try {
+            const userSettings = {
+              showBalance: true,
+              darkMode: isDarkMode,
+            };
             await db.createRow({
               databaseId: appwriteConfig.dbId,
               tableId: "users",
@@ -173,8 +179,19 @@ const SignUp = () => {
               data: {
                 name: formData.name,
                 email: formData.email,
+                settings: JSON.stringify(userSettings),
               },
             });
+
+            const normalizedUserData = {
+              $id: signUp?.createdUserId || "",
+              name: formData.name,
+              email: formData.email,
+              balance: "0.00",
+              settings: userSettings,
+            };
+
+            setUser(normalizedUserData);
           } catch (error: any) {
             showToast({
               type: "error",
@@ -199,7 +216,7 @@ const SignUp = () => {
 
   const handleGoogleSignIn = useCallback(async () => {
     try {
-      const result = await googleOAuth(startSSOFlow);
+      const result = await googleOAuth(startSSOFlow, isDarkMode, setUser);
 
       if (result.code === "session_exists" || result.code === "success") {
         router.push("/(root)/(tabs)");

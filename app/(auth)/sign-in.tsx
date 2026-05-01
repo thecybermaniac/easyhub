@@ -4,6 +4,7 @@ import { Separator } from "@/components/ui/separator";
 import { images } from "@/constants";
 import { ToastContext } from "@/constants/toast/ToastContext";
 import { googleOAuth } from "@/lib/auth";
+import { useUserStore } from "@/store/user-store";
 import { useSignIn, useSSO } from "@clerk/expo";
 import { router } from "expo-router";
 import { LockIcon, MailIcon } from "lucide-react-native";
@@ -20,6 +21,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const SignUp = () => {
+  const { setUser } = useUserStore();
   const { signIn } = useSignIn();
   const { startSSOFlow } = useSSO();
   const colorScheme = useColorScheme();
@@ -71,7 +73,7 @@ const SignUp = () => {
 
   const handleGoogleSignIn = useCallback(async () => {
     try {
-      const result = await googleOAuth(startSSOFlow);
+      const result = await googleOAuth(startSSOFlow, isDarkMode, setUser);
 
       if (result.code === "session_exists" || result.code === "success") {
         router.push("/(root)/(tabs)");

@@ -15,13 +15,17 @@ declare interface User {
   name: string;
   email: string;
   balance: string;
-  refCode: string;
-  invitedCode: string;
-  avatar: string;
-  phone: string;
+  refCode?: string;
+  invitedCode?: string;
+  avatar?: string;
+  phone?: string;
+  settings: {
+    showBalance: boolean;
+    darkMode: boolean | null;
+  };
 }
 
-declare interface UserStore {
+export interface UserStore {
   user: User | null;
-  setUser: (user: User) => void;
+  setUser: (user: User | null | ((prev: User | null) => User | null)) => void;
 }

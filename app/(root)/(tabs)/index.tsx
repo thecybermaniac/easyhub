@@ -4,8 +4,6 @@ import { images } from "@/constants";
 import { services } from "@/constants/data";
 import { appwriteConfig, db } from "@/lib/appwrite/config";
 import { useUserStore } from "@/store/user-store";
-import { User } from "@/types/type";
-import { useUser } from "@clerk/expo";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import {
@@ -17,7 +15,7 @@ import {
   LayoutGrid,
   Plus,
 } from "lucide-react-native";
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import {
   ScrollView,
   Text,
@@ -28,34 +26,50 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const HomeScreen = () => {
-  const { user: clerkUser } = useUser();
   const { user, setUser } = useUserStore();
-  const [showBalance, setShowBalance] = useState(true);
-  const [loading, setLoading] = useState(true);
+  const [showBalance, setShowBalance] = useState(
+    user?.settings.showBalance ?? true,
+  );
   const colorScheme = useColorScheme();
-  const isDarkMode = colorScheme === "dark";
-
-  useEffect(() => {
-    const fetchUserData = async () => {
-      try {
-        const userData = await db.getRow({
-          databaseId: appwriteConfig.dbId,
-          tableId: "users",
-          rowId: clerkUser?.id || "",
-        });
-        setUser(userData as unknown as User);
-      } catch (error) {
-        console.error("Error fetching user data:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchUserData();
-  }, [clerkUser?.id, setUser]);
+  const isDarkMode = user?.settings.darkMode ?? colorScheme === "dark";
 
   const getUserName = (name: string | undefined) => {
-    return name?.split(" ")[0] || "User";
+    return name?.split(" ")[0];
+  };
+
+  const balanceToggle = async () => {
+    try {
+      setShowBalance(!showBalance);
+      const settingsUpdate = {
+        showBalance: !showBalance,
+        darkMode: isDarkMode,
+      };
+
+      await db.updateRow({
+        databaseId: appwriteConfig.dbId,
+        tableId: "users",
+        rowId: user?.$id!,
+        data: {
+          settings: JSON.stringify(settingsUpdate),
+        },
+      });
+
+      setUser((prev) => {
+        if (!prev) return prev;
+
+        return {
+          ...prev,
+          settings: {
+            showBalance: !showBalance,
+            darkMode: isDarkMode,
+          },
+        };
+      });
+
+      console.log("Balance toggle success");
+    } catch (error) {
+      console.log(error);
+    }
   };
 
   return (
@@ -109,10 +123,7 @@ const HomeScreen = () => {
                 </Text>
               )}
             </View>
-            <TouchableOpacity
-              onPress={() => setShowBalance(!showBalance)}
-              activeOpacity={0.8}
-            >
+            <TouchableOpacity onPress={balanceToggle} activeOpacity={0.8}>
               {showBalance ? (
                 <EyeOff size={20} color="#f8f8f880" />
               ) : (

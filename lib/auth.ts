@@ -31,7 +31,11 @@ const createTokenCache = (): TokenCache => {
 export const tokenCache =
   Platform.OS !== "web" ? createTokenCache() : undefined;
 
-export const googleOAuth = async (startSSOFlow: any) => {
+export const googleOAuth = async (
+  startSSOFlow: any,
+  isDarkMode: boolean,
+  setUser: any,
+) => {
   try {
     const { createdSessionId, signUp, setActive } = await startSSOFlow({
       strategy: "oauth_google",
@@ -45,6 +49,10 @@ export const googleOAuth = async (startSSOFlow: any) => {
         await setActive!({ session: createdSessionId });
 
         if (signUp.createdUserId) {
+          const userSettings = {
+            showBalance: true,
+            darkMode: isDarkMode,
+          };
           await db.createRow({
             databaseId: appwriteConfig.dbId,
             tableId: "users",
@@ -52,8 +60,19 @@ export const googleOAuth = async (startSSOFlow: any) => {
             data: {
               name: signUp.firstName + " " + signUp.lastName,
               email: signUp.emailAddress,
+              settings: JSON.stringify(userSettings),
             },
           });
+
+          const normalizedUserData = {
+            $id: signUp?.createdUserId || "",
+            name: signUp?.firstName + " " + signUp?.lastName || "",
+            email: signUp?.emailAddressc || "",
+            balance: "0.00",
+            settings: userSettings,
+          };
+
+          setUser(normalizedUserData);
         }
 
         return {
