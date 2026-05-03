@@ -144,16 +144,17 @@ export default function PaymentStatusScreen() {
               onPress={() => router.push("/(root)/(tabs)")}
             />
 
-            {/* Secondary Action */}
             <TouchableOpacity
               activeOpacity={0.7}
+              className="items-center justify-center py-5"
               onPress={() =>
-                isSuccess ? router.replace("/(root)/fund") : router.back()
+                router.replace({
+                  pathname: "/(root)/fund",
+                })
               }
-              className="mt-4 items-center"
             >
-              <Text className="text-black dark:text-gray-400 font-PoppinsSemiBold underline text-sm">
-                {isSuccess ? "Add more money" : "Try again"}
+              <Text className="text-[14px] font-PoppinsMedium text-foregroundMuted dark:text-primary-foregroundMuted">
+                {isSuccess ? "Deposit More" : "Try again"}
               </Text>
             </TouchableOpacity>
           </View>

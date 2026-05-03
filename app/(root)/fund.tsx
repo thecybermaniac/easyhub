@@ -170,7 +170,7 @@ export default function FundScreen() {
 
           <View className="mt-6">
             <CustomInput
-              label="Amount (₦)"
+              label="Amount"
               placeholder="0.00"
               value={amount}
               onChangeText={(text) => {
@@ -178,18 +178,23 @@ export default function FundScreen() {
                 setError(null);
               }}
               keyboardType="number-pad"
+              amountField
             />
 
             {/* Inline error */}
-            {error && (
+            {error ? (
               <Text className="text-red-500 font-PoppinsRegular text-xs mt-2">
                 {error}
+              </Text>
+            ) : (
+              <Text className="text-xs font-PoppinsRegular text-foregroundMuted dark:text-primary-foregroundMuted mt-2">
+                Minimum deposit amount is 100 NGN
               </Text>
             )}
 
             <CustomButton
               label={isLoading ? "Processing..." : "Deposit"}
-              disabled={!amount || isLoading}
+              disabled={!amount || isLoading || Number(amount) < 100}
               onPress={handleContinue}
               containerClassName="mt-4 bg-brand rounded"
               textClassName="text-white"

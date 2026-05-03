@@ -29,3 +29,13 @@ export interface UserStore {
   user: User | null;
   setUser: (user: User | null | ((prev: User | null) => User | null)) => void;
 }
+
+export type CarrierInfo = {
+  carrier: string;
+  valid: boolean;
+  line_type: string | null;
+};
+
+export type ServicesTypes = {
+  serviceId: "airtime" | "data";
+};

@@ -209,8 +209,8 @@ export default function PaystackWebViewScreen() {
       {/* Status Strip */}
       {isLoading && (
         <View className="flex flex-row items-center gap-1 px-4 py-2 bg-emerald-50/50 dark:bg-emerald-900/10">
-          <ShieldCheck size={14} color="#10B981" />
-          <Text className="text-[12px] font-pregular text-emerald-500">
+          <ShieldCheck size={15} color="#10B981" />
+          <Text className="text-[12px] mt-1 font-PoppinsRegular text-emerald-500">
             {statusText}
           </Text>
         </View>

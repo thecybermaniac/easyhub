@@ -11,6 +11,7 @@ import { useColorScheme } from "@/hooks/use-color-scheme";
 import { tokenCache } from "@/lib/auth";
 import { useCallback, useEffect } from "react";
 import { StatusBar } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 export const unstable_settings = {
   anchor: "(tabs)",
@@ -58,26 +59,28 @@ export default function RootLayout() {
   }
 
   return (
-    <ToastProvider>
-      <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache}>
-        <Stack
-          screenOptions={{
-            contentStyle: {
-              backgroundColor: colorScheme === "dark" ? "black" : "white",
-            },
-            animation: "fade",
-          }}
-        >
-          <Stack.Screen name="index" options={{ headerShown: false }} />
-          <Stack.Screen name="(root)" options={{ headerShown: false }} />
-          <Stack.Screen name="(auth)" options={{ headerShown: false }} />
-        </Stack>
-      </ClerkProvider>
-      <StatusBar
-        barStyle={colorScheme === "dark" ? "light-content" : "dark-content"}
-        translucent={false}
-      />
-      <PortalHost />
-    </ToastProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <ToastProvider>
+        <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache}>
+          <Stack
+            screenOptions={{
+              contentStyle: {
+                backgroundColor: colorScheme === "dark" ? "black" : "white",
+              },
+              animation: "fade",
+            }}
+          >
+            <Stack.Screen name="index" options={{ headerShown: false }} />
+            <Stack.Screen name="(root)" options={{ headerShown: false }} />
+            <Stack.Screen name="(auth)" options={{ headerShown: false }} />
+          </Stack>
+        </ClerkProvider>
+        <StatusBar
+          barStyle={colorScheme === "dark" ? "light-content" : "dark-content"}
+          translucent={false}
+        />
+        <PortalHost />
+      </ToastProvider>
+    </GestureHandlerRootView>
   );
 }

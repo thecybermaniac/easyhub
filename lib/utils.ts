@@ -1,3 +1,4 @@
+import { services } from "@/constants/data";
 import { clsx, type ClassValue } from "clsx";
 import { Check, Hourglass, X } from "lucide-react-native";
 import { twMerge } from "tailwind-merge";
@@ -39,4 +40,27 @@ export const getTranxIcon = (status: "pending" | "successful" | "failed") => {
     default:
       return Hourglass;
   }
+};
+
+export const getCarrierSlug = (carrier: string): string | null => {
+  const c = carrier.toLowerCase();
+  if (c.includes("mtn")) return "mtn";
+  if (c.includes("glo")) return "glo";
+  if (c.includes("airtel")) return "airtel";
+  if (c.includes("9mobile") || c.includes("etisalat")) return "9mobile";
+  return null;
+};
+
+export const getCarrierLogo = (carrier: string) => {
+  const slug = getCarrierSlug(carrier);
+  if (slug === "mtn") return require("@/assets/carriers/mtn.png");
+  if (slug === "glo") return require("@/assets/carriers/glo.png");
+  if (slug === "airtel") return require("@/assets/carriers/airtel.png");
+  if (slug === "9mobile") return require("@/assets/carriers/etisalat.png");
+  return null;
+};
+
+export const getServiceIcon = (service: string) => {
+  const found = services.find((serv) => serv.title === service);
+  return found?.icon ?? null;
 };

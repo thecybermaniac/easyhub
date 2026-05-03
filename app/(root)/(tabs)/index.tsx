@@ -175,6 +175,12 @@ const HomeScreen = () => {
                 key={index}
                 className="flex flex-col items-center gap-1 w-18"
                 activeOpacity={0.8}
+                onPress={() =>
+                  router.push({
+                    pathname: "/(root)/services",
+                    params: { serviceId: title },
+                  })
+                }
               >
                 <Ionicons
                   name={icon as any}

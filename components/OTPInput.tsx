@@ -8,18 +8,23 @@ type OTPInputProps = {
   containerClassName?: string;
   inputClassName?: string;
   autoFocus?: boolean;
+  secureTextEntry?: boolean;
 };
 
 export const OTPInput: React.FC<OTPInputProps> = ({
   length = 6,
   onChange,
-  containerClassName = "flex-row justify-between w-full",
-  inputClassName = "border-2 border-border dark:border-primary-foreground/50 w-12 h-12 text-xl text-center dark:text-primary-foreground font-PoppinsRegular rounded-[5px]",
+  containerClassName,
+  inputClassName,
   autoFocus = true,
+  secureTextEntry,
 }) => {
   const [code, setCode] = useState<string[]>(Array(length).fill(""));
   const [focusedIndex, setFocusedIndex] = useState<number>(-1);
   const inputsRef = useRef<TextInput[]>([]);
+
+  const BOX_WIDTH = length > 4 ? 42 : 70;
+  const BOX_HEIGTH = length > 4 ? 42 : 60;
 
   useEffect(() => {
     onChange?.(code.join(""));
@@ -75,7 +80,7 @@ export const OTPInput: React.FC<OTPInputProps> = ({
   };
 
   return (
-    <View className={cn(containerClassName)}>
+    <View className={cn("flex-row justify-between w-full", containerClassName)}>
       {Array(length)
         .fill(0)
         .map((_, i) => (
@@ -92,12 +97,15 @@ export const OTPInput: React.FC<OTPInputProps> = ({
             autoFocus={autoFocus && i === 0}
             onFocus={() => setFocusedIndex(i)}
             onBlur={() => setFocusedIndex(-1)}
+            secureTextEntry={secureTextEntry}
             textContentType="oneTimeCode" // iOS SMS autofill
             autoComplete="one-time-code" // Android SMS autofill
             className={cn(
+              "border-2 border-border dark:border-primary-foreground/50 text-xl text-center dark:text-primary-foreground font-PoppinsRegular rounded",
               inputClassName,
               focusedIndex === i && "border-brand-light dark:border-brand",
             )}
+            style={{ width: BOX_WIDTH, height: BOX_HEIGTH }}
           />
         ))}
     </View>

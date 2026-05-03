@@ -17,6 +17,8 @@ interface InputProps {
   placeholder?: string;
   keyboardType?: React.ComponentProps<typeof TextInput>["keyboardType"];
   secureTextEntry?: boolean;
+  maxLength?: number;
+  amountField?: boolean;
   onChangeText: (text: string) => void;
 }
 
@@ -27,6 +29,8 @@ const CustomInput = ({
   placeholder,
   keyboardType = "default",
   secureTextEntry = false,
+  maxLength,
+  amountField,
   onChangeText,
 }: InputProps) => {
   const colorScheme = useColorScheme();
@@ -50,12 +54,30 @@ const CustomInput = ({
         )}
       >
         {/* Icon */}
-        {Icon && (
+        {Icon && !amountField && (
           <>
             <Icon
               size={22}
               color={focus ? "#065f46" : isDarkMode ? "#f8f8f880" : "#595F67"}
             />
+            <Separator orientation="vertical" className="h-6 mx-2" />
+          </>
+        )}
+
+        {amountField && (
+          <>
+            <Text
+              className={cn(
+                "text-3xl font-RobotoBold",
+                focus
+                  ? "text-brand"
+                  : isDarkMode
+                    ? "text-primary-foregroundMuted"
+                    : "text-foregroundMuted",
+              )}
+            >
+              ₦
+            </Text>
             <Separator orientation="vertical" className="h-6 mx-2" />
           </>
         )}
@@ -74,6 +96,7 @@ const CustomInput = ({
             onBlur={() => setFocus(false)}
             keyboardType={keyboardType}
             secureTextEntry={secureTextEntry && !showPassword}
+            maxLength={maxLength}
           />
           {secureTextEntry && (
             <TouchableOpacity
