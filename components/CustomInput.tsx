@@ -84,7 +84,7 @@ const CustomInput = ({
         <View className="flex-1 relative">
           {/* Placeholder */}
           {!value && placeholder && (
-            <Text className="dark:text-primary-foreground/50 text-foregroundMuted text-base font-PoppinsMedium absolute top-3.5 left-1.5">
+            <Text className="dark:text-primary-foregroundMuted text-foregroundMuted text-base font-PoppinsMedium absolute top-3.5 left-1.5">
               {placeholder}
             </Text>
           )}

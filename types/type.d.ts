@@ -39,3 +39,16 @@ export type CarrierInfo = {
 export type ServicesTypes = {
   serviceId: "airtime" | "data";
 };
+
+export type DataVariation = {
+  variation_id: number;
+  bundle_name: string;
+  service_id: "mtn" | "airtel" | "glo" | "9mobile";
+  validity: string;
+  price: number;
+  source_id: string;
+  sale_price: number;
+  category: "monthly" | "weekly" | "daily";
+  is_hot_deal?: boolean;
+  points: number;
+};

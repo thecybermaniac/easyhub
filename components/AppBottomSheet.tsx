@@ -3,15 +3,18 @@ import BottomSheet, {
   BottomSheetBackdropProps,
   BottomSheetView,
 } from "@gorhom/bottom-sheet";
+import { X } from "lucide-react-native";
 import React, {
   forwardRef,
   useCallback,
+  useEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
 import {
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   TouchableOpacity,
@@ -24,11 +27,22 @@ import { OTPInput } from "./OTPInput";
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 export interface PaymentSummary {
-  phoneNumber: string;
-  carrier: string;
+  /** e.g. "Airtime Top-up", "Data Bundle" */
+  product: string;
+  /** The customer/account identifier displayed in the summary */
+  customerId: string;
+  /** Optional — shown as the "Network" row when provided */
+  carrier?: string;
   amount: number;
   fee?: number;
+  /** Monetary value of the discount/points applied */
   discount?: number;
+  /** Points balance the user currently has */
+  pointsBalance?: number;
+  /** Points the user will earn from this transaction */
+  pointsToEarn?: number;
+
+  setTotalAmount: (amount: number) => void;
 }
 
 interface AppBottomSheetProps {
@@ -44,7 +58,7 @@ interface AppBottomSheetProps {
 type Stage = "summary" | "pin";
 
 const STAGE_HEIGHT: Record<Stage, number> = {
-  summary: 460,
+  summary: 520,
   pin: 420,
 };
 
@@ -58,17 +72,22 @@ const AppBottomSheet = forwardRef<BottomSheet, AppBottomSheetProps>(
     const [pin, setPin] = useState("");
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [usePoints, setUsePoints] = useState(false);
 
     const pinRefs = useRef<(TextInput | null)[]>(Array(PIN_LENGTH).fill(null));
 
     const colorScheme = useColorScheme();
     const isDark = colorScheme === "dark";
 
-    // Recalculate total based on whether the coupon is applied
-    const effectiveDiscount = summary.discount ?? 0;
+    // Discount is only applied when the toggle is on
+    const effectiveDiscount = usePoints ? (summary.pointsBalance ?? 0) : 0;
     const total = Number(summary.amount) - Number(effectiveDiscount);
 
     const snapPoints = useMemo(() => [STAGE_HEIGHT[stage]], [stage]);
+
+    useEffect(() => {
+      summary.setTotalAmount(total);
+    }, [summary, total]);
 
     const renderBackdrop = useCallback(
       (props: BottomSheetBackdropProps) => (
@@ -82,6 +101,12 @@ const AppBottomSheet = forwardRef<BottomSheet, AppBottomSheetProps>(
       ),
       [],
     );
+
+    const fmtAmount = (n: number) =>
+      n.toLocaleString(undefined, {
+        maximumFractionDigits: 2,
+        minimumFractionDigits: 2,
+      });
 
     // ── Handlers ──────────────────────────────────────────────────────────────
 
@@ -102,11 +127,10 @@ const AppBottomSheet = forwardRef<BottomSheet, AppBottomSheetProps>(
 
     const handleComplete = async () => {
       setIsLoading(true);
-
       try {
         await onConfirm(pin);
-      } catch (error) {
-        console.error(error);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Something went wrong");
       } finally {
         setIsLoading(false);
       }
@@ -115,73 +139,106 @@ const AppBottomSheet = forwardRef<BottomSheet, AppBottomSheetProps>(
     const handleClose = () => {
       setStage("summary");
       setError(null);
+      setUsePoints(false);
       onDismiss?.();
-    };
-
-    const handlePinKeyPress = (key: string, index: number) => {
-      if (key === "Backspace") {
-        if (pin[index]) {
-          const next = [...pin];
-          next[index] = "";
-        } else if (index > 0) {
-          const next = [...pin];
-          next[index - 1] = "";
-          pinRefs.current[index - 1]?.focus();
-        }
-      }
     };
 
     // ── Stage: Summary ────────────────────────────────────────────────────────
 
     const renderSummary = () => (
       <View className="px-5 pt-2 pb-6 gap-4">
-        <Text className="text-[17px] font-PoppinsSemiBold text-center text-foreground dark:text-primary-foreground mb-1">
-          Purchase Summary
-        </Text>
+        {/* ── Amount Hero ── */}
+        <View className="items-center pt-1 pb-3">
+          <Text className="text-[10px] font-PoppinsSemiBold tracking-widest uppercase text-foregroundMuted dark:text-primary-foregroundMuted mb-2">
+            Amount Due
+          </Text>
 
-        <View className="rounded-xl border border-border dark:border-gray-700 bg-background dark:bg-background-dark px-4 py-1">
-          <Row label="Phone Number" value={summary.phoneNumber} />
-          <Divider />
-          <Row label="Network" value={summary.carrier} />
-          <Divider />
-          <Row
-            label="Amount"
-            value={`${summary.amount.toLocaleString(undefined, { maximumFractionDigits: 2, minimumFractionDigits: 2 })} NGN`}
-          />
+          <View className="flex-row items-center gap-2">
+            {/* Original amount — struck through when discount active */}
+            {usePoints && effectiveDiscount > 0 && (
+              <Text className="text-[16px] font-RobotoMedium text-foregroundMuted dark:text-primary-foregroundMuted line-through">
+                ₦{fmtAmount(summary.amount)}
+              </Text>
+            )}
 
-          {/* Coupon row — only shown when a discount exists */}
-          {!!summary.discount && summary.discount > 0 && (
+            {/* Current / discounted amount */}
+            <Text className="font-RobotoBold tracking-tight text-[34px] text-foreground dark:text-primary-foreground">
+              ₦{fmtAmount(total)}
+            </Text>
+          </View>
+        </View>
+
+        {/* ── Summary Rows ── */}
+        <View className="rounded border border-border dark:border-gray-700 px-4 py-1">
+          {/* Product */}
+          <Row label="Product" value={summary.product} />
+
+          {/* Customer ID */}
+          <Divider />
+          <Row label="Customer ID" value={summary.customerId} />
+
+          {/* Network — conditional */}
+          <Divider />
+          {!!summary.carrier && (
             <>
-              <Divider />
-              <Row
-                label="Discount"
-                value={`-${summary.discount.toLocaleString(undefined, { maximumFractionDigits: 2, minimumFractionDigits: 2 })} NGN`}
-              />
+              <Row label="Network" value={summary.carrier} accent />
             </>
           )}
-          <Divider />
-          <Row
-            label="Total"
-            value={`${total.toLocaleString(undefined, { maximumFractionDigits: 2, minimumFractionDigits: 2 })} NGN`}
-            bold
-          />
+
+          {/* Use Points — conditional */}
+          {summary.pointsBalance && (
+            <>
+              <Divider />
+              <View className="flex-row justify-between items-center py-[11px]">
+                <View>
+                  <Text className="text-[13px] font-PoppinsMedium text-foregroundMuted dark:text-primary-foregroundMuted">
+                    Use Points{" "}
+                    {`(${summary.pointsBalance.toLocaleString()} pts)`}
+                  </Text>
+                </View>
+                <Switch
+                  value={usePoints}
+                  onValueChange={setUsePoints}
+                  trackColor={{ false: "#D1D5DB", true: "#065f46" }}
+                  thumbColor="#FFFFFF"
+                  className="w-6 h-6"
+                />
+              </View>
+            </>
+          )}
+
+          {/* Points to Earn — conditional */}
+          {summary.pointsToEarn !== undefined && summary.pointsToEarn > 0 && (
+            <>
+              <Divider />
+              <View className="flex-row justify-between items-center py-[11px]">
+                <Text className="text-[13px] font-PoppinsMedium text-foregroundMuted dark:text-primary-foregroundMuted">
+                  Points to Earn
+                </Text>
+                <View className="flex-row items-center gap-1 bg-brand/10 px-2.5 py-1 rounded-full">
+                  <Text className="text-[12px] font-PoppinsSemiBold text-brand">
+                    +{summary.pointsToEarn.toLocaleString()} pts
+                  </Text>
+                </View>
+              </View>
+            </>
+          )}
         </View>
 
         <CustomButton
-          label={`Pay ${total.toLocaleString(undefined, { maximumFractionDigits: 2, minimumFractionDigits: 2 })} NGN`}
+          label="Continue"
           containerClassName="rounded bg-brand"
           textClassName="text-white"
           onPress={handlePay}
         />
 
+        {/* Cancel */}
         <TouchableOpacity
           activeOpacity={0.7}
-          className="items-center justify-center py-2"
+          className="items-center justify-center p-2 absolute right-2 dark:bg-background-brandDark rounded-full"
           onPress={handleCancel}
         >
-          <Text className="text-[14px] font-PoppinsMedium text-foregroundMuted dark:text-primary-foregroundMuted">
-            Cancel
-          </Text>
+          <X color={isDark ? "#f8f8f880" : "#595F67"} size={15} />
         </TouchableOpacity>
       </View>
     );
@@ -196,11 +253,7 @@ const AppBottomSheet = forwardRef<BottomSheet, AppBottomSheetProps>(
         <Text className="text-[13px] font-PoppinsMedium text-center leading-5 text-foregroundMuted dark:text-primary-foregroundMuted">
           Enter your 4-digit PIN to complete payment of{" "}
           <Text className="text-brand font-RobotoBold tracking-wider">
-            ₦
-            {total.toLocaleString(undefined, {
-              maximumFractionDigits: 2,
-              minimumFractionDigits: 2,
-            })}
+            ₦{fmtAmount(total)}
           </Text>
         </Text>
 
@@ -272,18 +325,29 @@ const Row = ({
   label,
   value,
   bold,
+  mono,
+  accent,
 }: {
   label: string;
   value: string;
   bold?: boolean;
+  mono?: boolean;
+  accent?: boolean;
 }) => (
   <View className="flex-row justify-between items-center py-[11px]">
     <Text className="text-[13px] font-PoppinsMedium text-foregroundMuted dark:text-primary-foregroundMuted">
       {label}
     </Text>
     <Text
-      className={`text-[13px] font-PoppinsMedium
-        ${bold ? "font-PoppinsSemiBold text-[14px] text-brand" : "text-foreground dark:text-primary-foreground"}`}
+      className={[
+        "capitalize",
+        mono ? "font-RobotoMono" : "font-PoppinsMedium",
+        bold
+          ? "font-PoppinsSemiBold text-[14px] text-brand"
+          : accent
+            ? "text-[13px] text-brand font-PoppinsSemiBold"
+            : "text-[13px] text-foreground dark:text-primary-foreground",
+      ].join(" ")}
     >
       {value}
     </Text>
