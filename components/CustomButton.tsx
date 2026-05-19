@@ -25,7 +25,7 @@ const CustomButton = ({
   return (
     <TouchableOpacity
       className={cn(
-        "bg-white flex flex-row items-center justify-center rounded-full h-14 gap-2 disabled:opacity-60",
+        "bg-brand flex flex-row items-center justify-center rounded h-14 gap-2 disabled:opacity-60",
         containerClassName,
       )}
       activeOpacity={0.7}
@@ -41,7 +41,7 @@ const CustomButton = ({
       )}
       <Text
         className={cn(
-          "text-black font-PoppinsSemiBold text-base",
+          "text-white font-PoppinsSemiBold text-base",
           textClassName,
         )}
       >

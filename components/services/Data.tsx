@@ -261,8 +261,8 @@ const DataService = () => {
           </TouchableOpacity>
 
           {carrierInfo && isFetchingPlans && (
-            <View className="items-center py-10 gap-3 h-[150px]">
-              <ActivityIndicator size="large" color="#6366f1" />
+            <View className="items-center py-10 gap-3">
+              <ActivityIndicator size="large" color="#065f46" />
               <Text className="text-sm font-PoppinsMedium text-gray-400 dark:text-gray-500">
                 Loading {carrierInfo?.carrier.split(" ")[0]} plans…
               </Text>
@@ -398,7 +398,7 @@ const DataService = () => {
                           >
                             <Text
                               className={cn(
-                                "font-PoppinsBold text-[8px] text-center",
+                                "font-PoppinsBold text-[10px] text-center",
                                 isSelected ? "text-white" : "text-brand",
                               )}
                             >
@@ -461,12 +461,12 @@ const DataService = () => {
           customerId: phoneNumber,
           carrier: carrierInfo?.carrier ?? "Unknown",
           amount: Number(selectedPlan?.sale_price ?? 0) - couponDiscount,
-          discount: selectedCoupon?.discount,
           pointsToEarn: selectedPlan?.points,
           pointsBalance: 100,
           setTotalAmount: (amt) => {
             setAmount(amt);
           },
+          service: "data",
         }}
         onConfirm={handleConfirmPayment}
       />

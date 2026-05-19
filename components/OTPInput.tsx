@@ -16,14 +16,14 @@ export const OTPInput: React.FC<OTPInputProps> = ({
   onChange,
   containerClassName,
   inputClassName,
-  autoFocus = true,
+  autoFocus = false,
   secureTextEntry,
 }) => {
   const [code, setCode] = useState<string[]>(Array(length).fill(""));
   const [focusedIndex, setFocusedIndex] = useState<number>(-1);
   const inputsRef = useRef<TextInput[]>([]);
 
-  const BOX_WIDTH = length > 4 ? 42 : 70;
+  const BOX_WIDTH = length > 4 ? 42 : 64;
   const BOX_HEIGTH = length > 4 ? 42 : 60;
 
   useEffect(() => {

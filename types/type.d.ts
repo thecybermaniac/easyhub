@@ -37,7 +37,7 @@ export type CarrierInfo = {
 };
 
 export type ServicesTypes = {
-  serviceId: "airtime" | "data";
+  serviceId: "airtime" | "data" | "betting" | "tv" | "power";
 };
 
 export type DataVariation = {
@@ -51,4 +51,19 @@ export type DataVariation = {
   category: "monthly" | "weekly" | "daily";
   is_hot_deal?: boolean;
   points: number;
+};
+
+export type TVVariation = {
+  variation_id: number;
+  service_name: string;
+  service_id: string;
+  package_bouquet: string;
+  price: string;
+  availability: string;
+};
+
+export type SubscriptionType = {
+  title: string;
+  description: string;
+  key: "renew" | "change" | "startimes";
 };

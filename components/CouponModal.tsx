@@ -2,15 +2,15 @@ import { cn } from "@/lib/utils";
 import { CheckCircle2, Tag, X } from "lucide-react-native";
 import React, { useCallback, useEffect, useRef } from "react";
 import {
-    Animated,
-    Dimensions,
-    FlatList,
-    Modal,
-    Pressable,
-    Text,
-    TouchableOpacity,
-    useColorScheme,
-    View,
+  Animated,
+  Dimensions,
+  FlatList,
+  Modal,
+  Pressable,
+  Text,
+  TouchableOpacity,
+  useColorScheme,
+  View,
 } from "react-native";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -24,6 +24,7 @@ export interface Coupon {
   badge: string;
   /** Optional expiry string e.g. "Expires Dec 31" */
   expiry?: string;
+  service?: "airtime" | "data" | "tv" | "power";
 }
 
 interface CouponModalProps {
@@ -184,7 +185,7 @@ const CouponModal: React.FC<CouponModalProps> = ({
       {/* Sheet */}
       <Animated.View
         style={{ transform: [{ translateY: slideAnim }] }}
-        className="absolute bottom-0 left-0 right-0 rounded-t-3xl bg-background dark:bg-[#131619] px-5 pt-4 pb-8"
+        className="absolute bottom-0 left-0 right-0 rounded-t-3xl bg-white dark:bg-background-dark px-5 pt-4 pb-8"
       >
         {/* Handle */}
         <View className="w-10 h-1 rounded-full bg-gray-300 dark:bg-gray-600 self-center mb-4" />

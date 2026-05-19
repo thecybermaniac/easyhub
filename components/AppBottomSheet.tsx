@@ -21,39 +21,46 @@ import {
   useColorScheme,
   View,
 } from "react-native";
+
 import CustomButton from "./CustomButton";
 import { OTPInput } from "./OTPInput";
 
-// ─── Types ────────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
+// Types
+// ─────────────────────────────────────────────────────────────────────────────
+
+type ServiceType = "airtime" | "data" | "tv";
 
 export interface PaymentSummary {
-  /** e.g. "Airtime Top-up", "Data Bundle" */
+  service: ServiceType;
+
   product: string;
-  /** The customer/account identifier displayed in the summary */
   customerId: string;
-  /** Optional — shown as the "Network" row when provided */
+
+  phone?: string;
   carrier?: string;
+  platform?: string;
+
+  package?: string;
+
   amount: number;
   fee?: number;
-  /** Monetary value of the discount/points applied */
-  discount?: number;
-  /** Points balance the user currently has */
+
   pointsBalance?: number;
-  /** Points the user will earn from this transaction */
   pointsToEarn?: number;
 
-  setTotalAmount: (amount: number) => void;
+  setTotalAmount?: (amount: number) => void;
 }
 
 interface AppBottomSheetProps {
   summary: PaymentSummary;
-  /** Called with the entered PIN — throw an Error to surface it inline */
   onConfirm: (pin: string) => Promise<void>;
-  /** Called when the sheet is fully dismissed */
   onDismiss?: () => void;
 }
 
-// ─── Stage config ─────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
+// Stage Config
+// ─────────────────────────────────────────────────────────────────────────────
 
 type Stage = "summary" | "pin";
 
@@ -64,7 +71,97 @@ const STAGE_HEIGHT: Record<Stage, number> = {
 
 const PIN_LENGTH = 4;
 
-// ─── Component ────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
+// Row Config System
+// ─────────────────────────────────────────────────────────────────────────────
+
+type SummaryRow =
+  | {
+      type: "text";
+      label: string;
+      key: keyof PaymentSummary;
+      accent?: boolean;
+      bold?: boolean;
+      mono?: boolean;
+    }
+  | {
+      type: "points-toggle";
+    }
+  | {
+      type: "points-earned";
+    };
+
+const SERVICE_ROWS: Record<ServiceType, SummaryRow[]> = {
+  airtime: [
+    {
+      type: "text",
+      label: "Product",
+      key: "product",
+    },
+    {
+      type: "text",
+      label: "Phone Number",
+      key: "phone",
+    },
+    {
+      type: "text",
+      label: "Network",
+      key: "carrier",
+      accent: true,
+    },
+  ],
+
+  data: [
+    {
+      type: "text",
+      label: "Product",
+      key: "product",
+    },
+    {
+      type: "text",
+      label: "Phone Number",
+      key: "phone",
+    },
+    {
+      type: "text",
+      label: "Network",
+      key: "carrier",
+      accent: true,
+    },
+  ],
+
+  tv: [
+    {
+      type: "text",
+      label: "Product",
+      key: "product",
+    },
+    {
+      type: "text",
+      label: "Smartcard / IUC Number",
+      key: "customerId",
+    },
+    {
+      type: "text",
+      label: "Package",
+      key: "package",
+    },
+    {
+      type: "text",
+      label: "Service Platform",
+      key: "platform",
+    },
+  ],
+};
+
+const GLOBAL_ROWS: SummaryRow[] = [
+  { type: "points-toggle" },
+  { type: "points-earned" },
+];
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Component
+// ─────────────────────────────────────────────────────────────────────────────
 
 const AppBottomSheet = forwardRef<BottomSheet, AppBottomSheetProps>(
   ({ summary, onConfirm, onDismiss }, ref) => {
@@ -79,15 +176,40 @@ const AppBottomSheet = forwardRef<BottomSheet, AppBottomSheetProps>(
     const colorScheme = useColorScheme();
     const isDark = colorScheme === "dark";
 
-    // Discount is only applied when the toggle is on
+    // ─────────────────────────────────────────────────────────────────────────
+    // Computed Values
+    // ─────────────────────────────────────────────────────────────────────────
+
     const effectiveDiscount = usePoints ? (summary.pointsBalance ?? 0) : 0;
+
     const total = Number(summary.amount) - Number(effectiveDiscount);
 
     const snapPoints = useMemo(() => [STAGE_HEIGHT[stage]], [stage]);
 
+    const rows = useMemo(
+      () => [...SERVICE_ROWS[summary.service], ...GLOBAL_ROWS],
+      [summary.service],
+    );
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // Effects
+    // ─────────────────────────────────────────────────────────────────────────
+
     useEffect(() => {
-      summary.setTotalAmount(total);
+      if (summary.setTotalAmount) {
+        summary.setTotalAmount(total);
+      }
     }, [summary, total]);
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // Helpers
+    // ─────────────────────────────────────────────────────────────────────────
+
+    const fmtAmount = (n: number) =>
+      n.toLocaleString(undefined, {
+        maximumFractionDigits: 2,
+        minimumFractionDigits: 2,
+      });
 
     const renderBackdrop = useCallback(
       (props: BottomSheetBackdropProps) => (
@@ -102,18 +224,17 @@ const AppBottomSheet = forwardRef<BottomSheet, AppBottomSheetProps>(
       [],
     );
 
-    const fmtAmount = (n: number) =>
-      n.toLocaleString(undefined, {
-        maximumFractionDigits: 2,
-        minimumFractionDigits: 2,
-      });
-
-    // ── Handlers ──────────────────────────────────────────────────────────────
+    // ─────────────────────────────────────────────────────────────────────────
+    // Handlers
+    // ─────────────────────────────────────────────────────────────────────────
 
     const handlePay = () => {
       setError(null);
       setStage("pin");
-      setTimeout(() => pinRefs.current[0]?.focus(), 100);
+
+      setTimeout(() => {
+        pinRefs.current[0]?.focus();
+      }, 100);
     };
 
     const handleCancel = () => {
@@ -127,6 +248,7 @@ const AppBottomSheet = forwardRef<BottomSheet, AppBottomSheetProps>(
 
     const handleComplete = async () => {
       setIsLoading(true);
+
       try {
         await onConfirm(pin);
       } catch (err) {
@@ -140,91 +262,133 @@ const AppBottomSheet = forwardRef<BottomSheet, AppBottomSheetProps>(
       setStage("summary");
       setError(null);
       setUsePoints(false);
+
       onDismiss?.();
     };
 
-    // ── Stage: Summary ────────────────────────────────────────────────────────
+    // ─────────────────────────────────────────────────────────────────────────
+    // Summary Renderer
+    // ─────────────────────────────────────────────────────────────────────────
+
+    const renderSummaryRows = () => {
+      const visibleRows = rows.filter((row) => {
+        if (row.type === "text") {
+          const value = summary[row.key];
+
+          return value !== undefined && value !== null && value !== "";
+        }
+
+        if (row.type === "points-toggle") {
+          return !!summary.pointsBalance;
+        }
+
+        if (row.type === "points-earned") {
+          return summary.pointsToEarn !== undefined && summary.pointsToEarn > 0;
+        }
+
+        return false;
+      });
+
+      return visibleRows.map((row, index) => {
+        const showDivider = index !== 0;
+
+        let content: React.ReactNode = null;
+
+        // ── Text Rows ────────────────────────────────────────────────────────
+
+        if (row.type === "text") {
+          content = (
+            <Row
+              label={row.label}
+              value={String(summary[row.key])}
+              accent={row.accent}
+              bold={row.bold}
+              mono={row.mono}
+            />
+          );
+        }
+
+        // ── Points Toggle ───────────────────────────────────────────────────
+
+        if (row.type === "points-toggle") {
+          content = (
+            <View className="flex-row justify-between items-center py-[11px]">
+              <Text className="text-[13px] font-PoppinsMedium text-foregroundMuted dark:text-primary-foregroundMuted">
+                Use Points ({summary.pointsBalance?.toLocaleString()} pts)
+              </Text>
+
+              <Switch
+                value={usePoints}
+                onValueChange={setUsePoints}
+                trackColor={{
+                  false: "#D1D5DB",
+                  true: "#065f46",
+                }}
+                thumbColor="#FFFFFF"
+                className="w-6 h-6"
+              />
+            </View>
+          );
+        }
+
+        // ── Points Earned ───────────────────────────────────────────────────
+
+        if (row.type === "points-earned") {
+          content = (
+            <View className="flex-row justify-between items-center py-[11px]">
+              <Text className="text-[13px] font-PoppinsMedium text-foregroundMuted dark:text-primary-foregroundMuted">
+                Points to Earn
+              </Text>
+
+              <View className="flex-row items-center gap-1 bg-brand/10 px-2.5 py-1 rounded-full">
+                <Text className="text-[12px] font-PoppinsSemiBold text-brand">
+                  +{summary.pointsToEarn?.toLocaleString()} pts
+                </Text>
+              </View>
+            </View>
+          );
+        }
+
+        return (
+          <React.Fragment key={`${row.type}-${index}`}>
+            {showDivider && <Divider />}
+            {content}
+          </React.Fragment>
+        );
+      });
+    };
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // Stage: Summary
+    // ─────────────────────────────────────────────────────────────────────────
 
     const renderSummary = () => (
       <View className="px-5 pt-2 pb-6 gap-4">
-        {/* ── Amount Hero ── */}
+        {/* Amount Hero */}
         <View className="items-center pt-1 pb-3">
           <Text className="text-[10px] font-PoppinsSemiBold tracking-widest uppercase text-foregroundMuted dark:text-primary-foregroundMuted mb-2">
             Amount Due
           </Text>
 
           <View className="flex-row items-center gap-2">
-            {/* Original amount — struck through when discount active */}
             {usePoints && effectiveDiscount > 0 && (
               <Text className="text-[16px] font-RobotoMedium text-foregroundMuted dark:text-primary-foregroundMuted line-through">
                 ₦{fmtAmount(summary.amount)}
               </Text>
             )}
 
-            {/* Current / discounted amount */}
             <Text className="font-RobotoBold tracking-tight text-[34px] text-foreground dark:text-primary-foreground">
               ₦{fmtAmount(total)}
             </Text>
           </View>
         </View>
 
-        {/* ── Summary Rows ── */}
+        {/* Summary Card */}
         <View className="rounded border border-border dark:border-gray-700 px-4 py-1">
-          {/* Product */}
-          <Row label="Product" value={summary.product} />
-
-          {/* Customer ID */}
-          <Divider />
-          <Row label="Customer ID" value={summary.customerId} />
-
-          {/* Network — conditional */}
-          <Divider />
-          {!!summary.carrier && (
-            <>
-              <Row label="Network" value={summary.carrier} accent />
-            </>
-          )}
-
-          {/* Use Points — conditional */}
-          {summary.pointsBalance && (
-            <>
-              <Divider />
-              <View className="flex-row justify-between items-center py-[11px]">
-                <View>
-                  <Text className="text-[13px] font-PoppinsMedium text-foregroundMuted dark:text-primary-foregroundMuted">
-                    Use Points{" "}
-                    {`(${summary.pointsBalance.toLocaleString()} pts)`}
-                  </Text>
-                </View>
-                <Switch
-                  value={usePoints}
-                  onValueChange={setUsePoints}
-                  trackColor={{ false: "#D1D5DB", true: "#065f46" }}
-                  thumbColor="#FFFFFF"
-                  className="w-6 h-6"
-                />
-              </View>
-            </>
-          )}
-
-          {/* Points to Earn — conditional */}
-          {summary.pointsToEarn !== undefined && summary.pointsToEarn > 0 && (
-            <>
-              <Divider />
-              <View className="flex-row justify-between items-center py-[11px]">
-                <Text className="text-[13px] font-PoppinsMedium text-foregroundMuted dark:text-primary-foregroundMuted">
-                  Points to Earn
-                </Text>
-                <View className="flex-row items-center gap-1 bg-brand/10 px-2.5 py-1 rounded-full">
-                  <Text className="text-[12px] font-PoppinsSemiBold text-brand">
-                    +{summary.pointsToEarn.toLocaleString()} pts
-                  </Text>
-                </View>
-              </View>
-            </>
-          )}
+          {renderSummaryRows()}
         </View>
 
+        {/* Continue Button */}
         <CustomButton
           label="Continue"
           containerClassName="rounded bg-brand"
@@ -232,7 +396,7 @@ const AppBottomSheet = forwardRef<BottomSheet, AppBottomSheetProps>(
           onPress={handlePay}
         />
 
-        {/* Cancel */}
+        {/* Close Button */}
         <TouchableOpacity
           activeOpacity={0.7}
           className="items-center justify-center p-2 absolute right-2 dark:bg-background-brandDark rounded-full"
@@ -243,13 +407,16 @@ const AppBottomSheet = forwardRef<BottomSheet, AppBottomSheetProps>(
       </View>
     );
 
-    // ── Stage: PIN ────────────────────────────────────────────────────────────
+    // ─────────────────────────────────────────────────────────────────────────
+    // Stage: PIN
+    // ─────────────────────────────────────────────────────────────────────────
 
     const renderPin = () => (
       <View className="px-5 pt-2 pb-6 gap-4">
         <Text className="text-[17px] font-PoppinsSemiBold text-center text-foreground dark:text-primary-foreground mb-1">
           Enter Transaction PIN
         </Text>
+
         <Text className="text-[13px] font-PoppinsMedium text-center leading-5 text-foregroundMuted dark:text-primary-foregroundMuted">
           Enter your 4-digit PIN to complete payment of{" "}
           <Text className="text-brand font-RobotoBold tracking-wider">
@@ -292,6 +459,10 @@ const AppBottomSheet = forwardRef<BottomSheet, AppBottomSheetProps>(
       </View>
     );
 
+    // ─────────────────────────────────────────────────────────────────────────
+    // Render
+    // ─────────────────────────────────────────────────────────────────────────
+
     return (
       <BottomSheet
         ref={ref}
@@ -317,9 +488,12 @@ const AppBottomSheet = forwardRef<BottomSheet, AppBottomSheetProps>(
 );
 
 AppBottomSheet.displayName = "AppBottomSheet";
+
 export default AppBottomSheet;
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
+// Helpers
+// ─────────────────────────────────────────────────────────────────────────────
 
 const Row = ({
   label,
@@ -338,10 +512,12 @@ const Row = ({
     <Text className="text-[13px] font-PoppinsMedium text-foregroundMuted dark:text-primary-foregroundMuted">
       {label}
     </Text>
+
     <Text
       className={[
         "capitalize",
         mono ? "font-RobotoMono" : "font-PoppinsMedium",
+
         bold
           ? "font-PoppinsSemiBold text-[14px] text-brand"
           : accent
@@ -356,7 +532,9 @@ const Row = ({
 
 const Divider = () => <View className="h-px bg-border dark:bg-gray-700" />;
 
-// ─── Minimal StyleSheet ───────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
+// Styles
+// ─────────────────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
   background: {
@@ -364,13 +542,23 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
   },
-  backgroundDark: { backgroundColor: "#131619" },
+
+  backgroundDark: {
+    backgroundColor: "#131619",
+  },
+
   indicator: {
     backgroundColor: "#D1D5DB",
     width: 40,
     height: 4,
     borderRadius: 2,
   },
-  indicatorDark: { backgroundColor: "#4B5563" },
-  content: { flex: 1 },
+
+  indicatorDark: {
+    backgroundColor: "#4B5563",
+  },
+
+  content: {
+    flex: 1,
+  },
 });

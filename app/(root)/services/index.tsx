@@ -1,5 +1,8 @@
 import AirtimeService from "@/components/services/Airtime";
+import BettingService from "@/components/services/Betting";
 import DataService from "@/components/services/Data";
+import PowerService from "@/components/services/Power";
+import TVService from "@/components/services/TV";
 import { ServicesTypes } from "@/types/type";
 import { useLocalSearchParams } from "expo-router";
 import React from "react";
@@ -12,6 +15,12 @@ const Services = () => {
       return <AirtimeService />;
     case "data":
       return <DataService />;
+    case "betting":
+      return <BettingService />;
+    case "tv":
+      return <TVService />;
+    case "power":
+      return <PowerService />;
   }
 };
 

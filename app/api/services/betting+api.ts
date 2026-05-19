@@ -1,0 +1,200 @@
+const VALID_PLATFORMS = [
+  "1xBet",
+  "BangBet",
+  "Bet9ja",
+  "BetKing",
+  "BetLand",
+  "BetLion",
+  "BetWay",
+  "CloudBet",
+  "LiveScoreBet",
+  "MerryBet",
+  "NaijaBet",
+  "NairaBet",
+  "SupaBet",
+] as const;
+type Platform = (typeof VALID_PLATFORMS)[number];
+
+// ── Obtain a fresh JWT from vtu.ng ────────────────────────────────
+const getVtuJwt = async (): Promise<string> => {
+  const res = await fetch("https://vtu.ng/wp-json/jwt-auth/v1/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      username: process.env.VTU_USERNAME,
+      password: process.env.VTU_PASSWORD,
+    }),
+  });
+
+  const data = await res.json();
+  if (!res.ok || !data.token) {
+    throw new Error(data.message ?? "Failed to obtain VTU JWT token");
+  }
+  return data.token as string;
+};
+
+const verifyCustomer = async (
+  jwt: string,
+  customerId: string,
+  serviceId: string,
+) => {
+  const res = await fetch("https://vtu.ng/wp-json/api/v2/verify-customer", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${jwt}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      customer_id: customerId,
+      service_id: serviceId,
+    }),
+  });
+
+  if (!res.ok) {
+    throw new Error("Failed to verify customer's account ID");
+  }
+
+  return res.json();
+};
+
+// ── Purchase data ─────────────────────────────────────────────────
+const fundBettingAccount = async (
+  jwt: string,
+  customer_id: string,
+  service_id: string,
+  amount: number,
+) => {
+  const request_id = `easyhub_data_${Math.floor(Math.random() * 1_000_000)}`;
+
+  const res = await fetch("https://vtu.ng/wp-json/api/v2/betting", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${jwt}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      request_id,
+      customer_id,
+      service_id,
+      amount,
+    }),
+  });
+
+  return res.json();
+};
+
+// ── Route handler ─────────────────────────────────────────────────
+export async function POST(request: Request) {
+  let body: Record<string, unknown>;
+  try {
+    body = await request.json();
+  } catch {
+    return Response.json(
+      { success: false, message: "Invalid JSON body" },
+      { status: 400 },
+    );
+  }
+
+  const { customer_id, service_id, amount } = body as {
+    customer_id?: string;
+    service_id?: string;
+    amount?: number;
+  };
+
+  // ── Validate ───────────────────────────────────────────────────
+  if (!customer_id || !service_id || !amount) {
+    return Response.json(
+      {
+        success: false,
+        message: "customer_id, service_id, and amount are required",
+      },
+      { status: 400 },
+    );
+  }
+
+  if (!VALID_PLATFORMS.includes(service_id as Platform)) {
+    return Response.json(
+      {
+        success: false,
+        message: `service_id must be one of: ${VALID_PLATFORMS.join(", ")}`,
+      },
+      { status: 400 },
+    );
+  }
+
+  // ── Obtain VTU JWT ─────────────────────────────────────────────
+  let jwt: string;
+  try {
+    jwt = await getVtuJwt();
+  } catch (err: any) {
+    console.error("[betting] JWT error:", err.message);
+    return Response.json(
+      { success: false, message: "Could not authenticate with data service" },
+      { status: 502 },
+    );
+  }
+
+  //   Verify Customer
+  let verifyResponse: any;
+  try {
+    verifyResponse = await verifyCustomer(jwt, customer_id, service_id);
+  } catch (error: any) {
+    console.error("[betting] Verification error:", error.message);
+    return Response.json(
+      { success: false, message: "Could not verify customer's account ID" },
+      { status: 502 },
+    );
+  }
+
+  console.log(
+    "[betting] vtu.ng verify response:",
+    JSON.stringify(verifyResponse),
+  );
+
+  // ── Fund betting account ──────────────────────────────────────────────
+  console.log(
+    `[betting] Initiating funding: ${customer_id} | ${service_id} | ${amount}`,
+  );
+
+  let vtuResponse: any;
+  try {
+    vtuResponse = await fundBettingAccount(
+      jwt,
+      customer_id,
+      service_id,
+      amount,
+    );
+  } catch (err: any) {
+    console.error("[betting] vtu.ng request failed:", err.message);
+    return Response.json(
+      {
+        success: false,
+        message: "Failed to reach betting service. Try again.",
+      },
+      { status: 502 },
+    );
+  }
+
+  console.log("[betting] vtu.ng response:", JSON.stringify(vtuResponse));
+
+  if (vtuResponse.code !== "success") {
+    return Response.json(
+      {
+        success: false,
+        message: vtuResponse.message ?? `${service_id} funding failed`,
+      },
+      { status: 400 },
+    );
+  }
+
+  return Response.json({
+    success: true,
+    message: vtuResponse.message,
+    data: {
+      platform: vtuResponse.data?.service_name,
+      customer_id: vtuResponse.data?.customer_id,
+      amount: vtuResponse.data?.amount_charged,
+      order_id: vtuResponse.data?.order_id,
+    },
+  });
+}

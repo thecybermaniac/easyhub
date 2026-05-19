@@ -7,6 +7,7 @@ import { useUserStore } from "@/store/user-store";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import {
+  ArrowUpDown,
   Bell,
   Eye,
   EyeOff,
@@ -15,14 +16,9 @@ import {
   LayoutGrid,
   Plus,
 } from "lucide-react-native";
+import { useColorScheme } from "nativewind";
 import React, { useState } from "react";
-import {
-  ScrollView,
-  Text,
-  TouchableOpacity,
-  useColorScheme,
-  View,
-} from "react-native";
+import { ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const HomeScreen = () => {
@@ -30,8 +26,9 @@ const HomeScreen = () => {
   const [showBalance, setShowBalance] = useState(
     user?.settings.showBalance ?? true,
   );
-  const colorScheme = useColorScheme();
-  const isDarkMode = user?.settings.darkMode ?? colorScheme === "dark";
+
+  const { colorScheme } = useColorScheme();
+  const isDarkMode = colorScheme === "dark";
 
   const getUserName = (name: string | undefined) => {
     return name?.split(" ")[0];
@@ -83,7 +80,7 @@ const HomeScreen = () => {
               <Ionicons
                 name="person-circle-outline"
                 size={30}
-                color={isDarkMode ? "#f8f8f880" : "#595F67"}
+                color={isDarkMode ? "#f8f8f880" : "black"}
               />
               <Text className="text-primary dark:text-primary-foreground text-lg font-PoppinsSemiBold">
                 Hi, {getUserName(user?.name)}
@@ -103,10 +100,19 @@ const HomeScreen = () => {
       </View>
       <ScrollView className="h-full px-5">
         {/* Balance Card @start */}
-        <View className="w-full bg-brand px-4 py-6 rounded flex flex-col gap-4">
+        <View className="w-full bg-brand px-4 py-6 rounded flex flex-col gap-8 overflow-hidden">
+          {/* Texture overlay - decorative circles */}
+          <View className="absolute inset-0 overflow-hidden">
+            <View className="absolute -top-8 -right-8 w-40 h-40 rounded-full bg-white/5" />
+            <View className="absolute -top-4 -right-4 w-24 h-24 rounded-full bg-white/5" />
+            <View className="absolute top-10 -right-10 w-32 h-32 rounded-full bg-white/5" />
+            <View className="absolute top-2 left-1/2 w-20 h-20 rounded-full bg-white/[0.03]" />
+          </View>
+
+          {/* Content */}
           <View className="flex flex-row justify-between items-start">
             <View>
-              <Text className="text-sm text-primary-foregroundMuted font-PoppinsRegular mb-1">
+              <Text className="text-sm text-[#f8f8f880] font-PoppinsRegular mb-1">
                 Account Balance
               </Text>
               {showBalance ? (
@@ -131,23 +137,34 @@ const HomeScreen = () => {
               )}
             </TouchableOpacity>
           </View>
+
           <View className="flex flex-row gap-1">
             <TouchableOpacity
               className="flex flex-row items-center gap-1 bg-emerald-500/50 px-3 py-1 rounded-full"
               activeOpacity={0.8}
               onPress={() => router.push("/(root)/fund")}
             >
-              <Plus size={14} color="#f8f8f880" />
-              <Text className="text-primary-foregroundMuted font-PoppinsMedium mt-0.5">
+              <Plus size={12} color="#f8f8f880" />
+              <Text className="text-xs text-[#f8f8f880] font-PoppinsMedium">
                 Fund
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              className="flex flex-row items-center gap-1 bg-emerald-500/50 px-3 py-2 rounded-full"
+              activeOpacity={0.8}
+              onPress={() => router.push("/(root)/fund")}
+            >
+              <ArrowUpDown size={12} color="#f8f8f880" />
+              <Text className="text-xs text-[#f8f8f880] font-PoppinsMedium">
+                Convert
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
               className="flex flex-row items-center gap-1 bg-emerald-500/50 px-3 py-1 rounded-full"
               activeOpacity={0.8}
             >
-              <History size={14} color="#f8f8f880" />
-              <Text className="text-primary-foregroundMuted font-PoppinsMedium mt-0.5">
+              <History size={12} color="#f8f8f880" />
+              <Text className="text-xs text-[#f8f8f880] font-PoppinsMedium">
                 History
               </Text>
             </TouchableOpacity>
@@ -157,18 +174,15 @@ const HomeScreen = () => {
 
         <View className="mt-4">
           <TodoCard
-            icon="gift"
-            title="Claim referral bonus"
-            description="Enter invitation code to claim bonus."
+            icon="key"
+            title="Set transaction PIN"
+            description="Secure your account with a transaction PIN"
             isDarkMode={isDarkMode}
             onPress={() => {}}
           />
         </View>
 
         <View className="mt-4">
-          <Text className="text-xs text-foregroundMuted dark:text-primary-foregroundMuted font-PoppinsMedium mb-1">
-            Services
-          </Text>
           <View className="w-full bg-white dark:bg-background-dark rounded flex flex-col justify-center items-center flex-wrap p-6 gap-y-8 gap-x-10 h-44">
             {services.map(({ title, icon }, index) => (
               <TouchableOpacity
@@ -178,7 +192,7 @@ const HomeScreen = () => {
                 onPress={() =>
                   router.push({
                     pathname: "/(root)/services",
-                    params: { serviceId: title },
+                    params: { serviceId: title.toLowerCase() },
                   })
                 }
               >
@@ -205,9 +219,16 @@ const HomeScreen = () => {
         </View>
 
         <View className="mt-4">
-          <Text className="text-xs text-foregroundMuted dark:text-primary-foregroundMuted font-PoppinsMedium mb-1">
-            Promotions
-          </Text>
+          <TodoCard
+            icon="gift"
+            title="Claim referral bonus"
+            description="Enter invitation code to claim bonus."
+            isDarkMode={isDarkMode}
+            onPress={() => {}}
+          />
+        </View>
+
+        <View className="mt-4">
           <PromoSlider
             images={[
               {

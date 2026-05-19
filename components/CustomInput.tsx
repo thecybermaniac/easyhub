@@ -49,7 +49,7 @@ const CustomInput = ({
           focus
             ? "border-brand"
             : isDarkMode
-              ? "border-primary-foreground/50"
+              ? "border-primary-foregroundMuted"
               : "border-[#7575758e]",
         )}
       >
@@ -58,7 +58,7 @@ const CustomInput = ({
           <>
             <Icon
               size={22}
-              color={focus ? "#065f46" : isDarkMode ? "#f8f8f880" : "#595F67"}
+              color={focus ? "#065f46" : isDarkMode ? "#6b7280" : "#595F67"}
             />
             <Separator orientation="vertical" className="h-6 mx-2" />
           </>

@@ -4,12 +4,7 @@ import React, { ComponentType } from "react";
 import { HapticTab } from "@/components/haptic-tab";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import { cn } from "@/lib/utils";
-import {
-  HomeIcon,
-  LayoutGrid,
-  Settings,
-  Trophy
-} from "lucide-react-native";
+import { HomeIcon, LayoutGrid, Settings, Trophy } from "lucide-react-native";
 import { View } from "react-native";
 
 const TabIcon = ({
@@ -39,7 +34,7 @@ export default function TabLayout() {
         headerShown: false,
         tabBarShowLabel: false,
         tabBarStyle: {
-          backgroundColor: darkMode ? "#0D0F10" : "#F8F8F8",
+          backgroundColor: darkMode ? "#131619" : "#F8F8F8",
           paddingTop: 10,
           height: 90,
           borderTopColor: "transparent",

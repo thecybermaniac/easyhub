@@ -71,6 +71,8 @@ const AirtimeService = () => {
   const [selectedCoupon, setSelectedCoupon] = useState<Coupon | null>(null);
 
   const sheetRef = useRef<BottomSheet>(null);
+  const rewardPoints = Math.ceil(Number(amount) / 100);
+  const couponDiscount = selectedCoupon ? selectedCoupon.discount : 0;
 
   const openPurchaseSheet = () => {
     Keyboard.dismiss();
@@ -255,9 +257,13 @@ const AirtimeService = () => {
               amountField
             />
 
-            {Number(user?.balance) >= Number(amount) ? (
+            {Number(user?.balance) >= Number(amount) && !selectedCoupon ? (
               <Text className="text-xs font-PoppinsMedium text-foregroundMuted dark:text-primary-foregroundMuted">
                 Minimum top-up amount is ₦50 and max amount is ₦50,000
+              </Text>
+            ) : selectedCoupon ? (
+              <Text className="text-xs font-PoppinsMedium text-brand">
+                ₦{selectedCoupon.discount} discount applied
               </Text>
             ) : (
               <Text className="text-xs font-PoppinsMedium text-red-500">
@@ -272,10 +278,10 @@ const AirtimeService = () => {
                 key={amt}
                 activeOpacity={0.75}
                 onPress={() => setAmount(amt)}
-                className={`py-2 w-20 rounded-full items-center ${
+                className={`py-2 w-20 rounded-full items-center border ${
                   amount === amt
-                    ? "bg-brand border-brand"
-                    : "bg-white dark:bg-border/20"
+                    ? "bg-brand/50 dark:bg-brand/20 border-brand"
+                    : "border-border dark:border-gray-700"
                 }`}
               >
                 <Text
@@ -284,7 +290,7 @@ const AirtimeService = () => {
                     amount === amt
                       ? "text-white"
                       : isDarkMode
-                        ? "text-primary-foregroundMuted"
+                        ? "text-gray-500"
                         : "text-foregroundMuted",
                   )}
                 >
@@ -295,12 +301,12 @@ const AirtimeService = () => {
           </View>
 
           <CustomButton
-            label="Purchase"
+            label={`Pay ₦${(Number(amount) - couponDiscount).toLocaleString()}`}
             containerClassName="bg-brand rounded"
             textClassName="text-white"
             disabled={
               !amount ||
-              !phoneNumber ||
+              !carrierInfo ||
               Number(amount) < 50 ||
               Number(amount) > 50000 ||
               Number(user?.balance) < Number(amount)
@@ -322,10 +328,12 @@ const AirtimeService = () => {
       <AppBottomSheet
         ref={sheetRef}
         summary={{
-          phoneNumber,
+          product: "Airtime Top-up",
+          customerId: phoneNumber,
           carrier: carrierInfo?.carrier ?? "Unknown",
-          amount: Number(amount),
-          discount: selectedCoupon?.discount,
+          amount: Number(amount) - couponDiscount,
+          pointsToEarn: rewardPoints,
+          service: "airtime",
         }}
         onConfirm={handleConfirmPayment}
       />

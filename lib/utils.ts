@@ -64,3 +64,32 @@ export const getServiceIcon = (service: string) => {
   const found = services.find((serv) => serv.title === service);
   return found?.icon ?? null;
 };
+
+export const calculateRewardPoints = (amt: number): number => {
+  if (amt < 1000) return 0;
+  if (amt < 10000) return Math.ceil(amt * 0.005);
+  if (amt < 20000) return Math.ceil(amt * 0.01);
+  if (amt < 30000) return Math.ceil(amt * 0.015);
+  if (amt < 40000) return Math.ceil(amt * 0.02);
+  if (amt < 50000) return Math.ceil(amt * 0.025);
+  return Math.ceil(Math.min(amt, 50000) * 0.03);
+};
+
+export const calculateDiscount = (
+  amt: number,
+  pointsDiscount?: number,
+  applyPoints?: boolean,
+  couponDiscount?: number,
+) => {
+  let discount = 0;
+
+  if (pointsDiscount && applyPoints) {
+    discount += pointsDiscount;
+  }
+
+  if (couponDiscount) {
+    discount += couponDiscount;
+  }
+
+  return amt - discount;
+};

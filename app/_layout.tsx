@@ -7,8 +7,9 @@ import "react-native-reanimated";
 import "../global.css";
 
 import { ToastProvider } from "@/constants/toast/ToastContext";
-import { useColorScheme } from "@/hooks/use-color-scheme";
 import { tokenCache } from "@/lib/auth";
+import { useUserStore } from "@/store/user-store";
+import { useColorScheme } from "nativewind";
 import { useCallback, useEffect } from "react";
 import { StatusBar } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -22,7 +23,8 @@ SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const publishableKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY!;
-  const colorScheme = useColorScheme();
+  const { user } = useUserStore();
+  const { colorScheme, setColorScheme } = useColorScheme();
 
   const [fontsLoaded] = useFonts({
     // IBM Plex Sans
@@ -53,6 +55,12 @@ export default function RootLayout() {
   useEffect(() => {
     onLayoutRootView();
   }, [onLayoutRootView]);
+
+  useEffect(() => {
+    if (user?.settings?.darkMode !== undefined) {
+      setColorScheme(user.settings.darkMode ? "dark" : "light");
+    }
+  }, [user?.settings?.darkMode]);
 
   if (!fontsLoaded) {
     return null;
