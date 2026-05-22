@@ -67,7 +67,7 @@ export const googleOAuth = async (
           const normalizedUserData = {
             $id: signUp?.createdUserId || "",
             name: signUp?.firstName + " " + signUp?.lastName || "",
-            email: signUp?.emailAddressc || "",
+            email: signUp?.emailAddress || "",
             balance: "0.00",
             settings: userSettings,
           };

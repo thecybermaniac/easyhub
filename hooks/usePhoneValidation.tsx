@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 
 const usePhoneValidation = () => {
   const { user } = useUserStore();
-  const [phoneNumber, setPhoneNumber] = useState(user?.phone ?? "");
+  const [phoneNumber, setPhoneNumber] = useState("07076797239");
   const [carrierInfo, setCarrierInfo] = useState<CarrierInfo | null>(null);
   const [isValidating, setIsValidating] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);

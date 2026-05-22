@@ -1,17 +1,11 @@
 import { ToastContext } from "@/constants/toast/ToastContext";
-import { appwriteConfig, db } from "@/lib/appwrite/config";
 import { cn } from "@/lib/utils";
 import { useUserStore } from "@/store/user-store";
 import { TVVariation } from "@/types/type";
 import BottomSheet from "@gorhom/bottom-sheet";
 import axios from "axios";
 import { router } from "expo-router";
-import {
-  ArrowLeft,
-  ChevronRight,
-  SatelliteDish,
-  Tv,
-} from "lucide-react-native";
+import { ArrowLeft, SatelliteDish, Tv } from "lucide-react-native";
 import React, {
   useCallback,
   useContext,
@@ -29,8 +23,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import AppBottomSheet from "../AppBottomSheet";
-import CouponModal, { Coupon } from "../CouponModal";
+import { Coupon } from "../CouponModal";
 import CustomButton from "../CustomButton";
 import CustomInput from "../CustomInput";
 import TodoCard from "../TodoCard";
@@ -56,8 +49,6 @@ const AVAILABLE_COUPONS: Coupon[] = [
   },
 ];
 
-const PRESET_AMOUNTS = ["1000", "1500", "2000", "5000"];
-
 const TVService = () => {
   const { user, setUser } = useUserStore();
   const { showToast, showConfirm } = useContext(ToastContext);
@@ -68,9 +59,13 @@ const TVService = () => {
   const [selectedCoupon, setSelectedCoupon] = useState<Coupon | null>(null);
   const [accountId, setAccountId] = useState("");
   const [selectedPlatform, setSelectedPlatform] = useState("DStv");
+
+  // Cache keyed by platform — plans survive number edits and tab switches
+  const planCache = useRef<Record<string, TVVariation[]>>({});
   const [tvVariations, setTvVariations] = useState<TVVariation[]>([]);
   const [isFetchingPlans, setIsFetchingPlans] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState<TVVariation | null>(null);
+
   const [amount, setAmount] = useState("");
   const [subscriptionType, setSubscriptionType] = useState<
     "renew" | "change" | "startimes" | null
@@ -78,19 +73,27 @@ const TVService = () => {
   const [isVerifying, setIsVerifying] = useState(false);
   const [verificationError, setVerificationError] = useState("");
   const [verifiedName, setVerifiedName] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
 
   const sheetRef = useRef<BottomSheet>(null);
   const rewardPoints = Math.ceil(Number(selectedPlan?.price) / 100);
-  const couponDiscount = selectedCoupon ? selectedCoupon.discount : 0;
 
+  const requiredLength = selectedPlatform === "Startimes" ? 11 : 10;
+
+  // ── Fetch plans (with cache) ───────────────────────────────────────────────
   const fetchPlans = useCallback(async (serviceId: string) => {
+    const key = serviceId.toLowerCase();
+
+    if (planCache.current[key]) {
+      setTvVariations(planCache.current[key]);
+      return;
+    }
+
     setIsFetchingPlans(true);
     try {
       const response = await axios.get<{ code: string; data: TVVariation[] }>(
         VTU_TV_VARIATIONS_URL,
-        {
-          params: { service_id: serviceId },
-        },
+        { params: { service_id: key } },
       );
 
       if (response.data.code !== "success")
@@ -100,12 +103,13 @@ const TVService = () => {
         (v) => v.availability.toLowerCase() === "available",
       );
 
+      planCache.current[key] = available;
       setTvVariations(available);
     } catch (error: any) {
       Keyboard.dismiss();
       showToast({
         type: "error",
-        title: "Error fetching data variations",
+        title: "Error fetching TV packages",
         description: error.message,
       });
     } finally {
@@ -114,122 +118,99 @@ const TVService = () => {
     }
   }, []);
 
+  // ── Verify account ─────────────────────────────────────────────────────────
+  const verifyAccount = useCallback(
+    async (digits: string, platform: string) => {
+      setIsVerifying(true);
+      setVerificationError("");
+      setVerifiedName(null);
+      Keyboard.dismiss();
+
+      try {
+        const response = await fetch("/api/services/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            customer_id: digits,
+            service_id: platform.toLowerCase(),
+          }),
+        });
+
+        const result = await response.json();
+
+        if (!result.success) {
+          setVerificationError(result.message || "Invalid IUC number");
+          return;
+        }
+
+        const name = result.data?.name ?? result.data?.customer_name ?? null;
+        setVerifiedName(name);
+      } catch (err: any) {
+        setVerificationError(err.message || "Invalid IUC number");
+      } finally {
+        setIsVerifying(false);
+      }
+    },
+    [],
+  );
+
+  // ── On platform change: fetch plans + re-verify if number is complete ──────
+  const prevPlatform = useRef(selectedPlatform);
   useEffect(() => {
     if (subscriptionType !== "renew") {
-      if (selectedPlatform) {
-        fetchPlans(selectedPlatform.toLowerCase());
-      } else {
-        setTvVariations([]);
-        setSelectedPlan(null);
-      }
+      fetchPlans(selectedPlatform);
     }
-  }, [selectedPlatform, fetchPlans]);
 
-  const openPurchaseSheet = () => {
-    Keyboard.dismiss();
-    sheetRef.current?.expand();
-  };
-
-  const handleConfirmPayment = async (pin: string) => {
-    try {
-      // ── Step 1: Purchase airtime via API route ─────────────────
-      const response = await fetch("/api/services/betting", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          customer_id: accountId,
-          service_id: selectedPlatform,
-          amount: Number(amount),
-        }),
-      });
-
-      const result = await response.json();
-
-      if (!result.success) {
-        showToast({
-          type: "error",
-          title: "Betting payment failed.",
-          description:
-            result.message ?? "Something went wrong. Please try again.",
-          duration: 6000,
-        });
-        return;
-      }
-
-      const currentBalance = parseFloat(user?.balance ?? "0");
-      const newBalance = currentBalance - Number(amount);
-
-      await db.updateRow({
-        databaseId: appwriteConfig.dbId,
-        tableId: "users",
-        rowId: user!.$id,
-        data: { balance: newBalance.toString() },
-      });
-
-      // ── Step 3: Update local store & navigate ──────────────────
-      setUser((prev) =>
-        prev ? { ...prev, balance: newBalance.toString() } : prev,
-      );
-      router.replace({
-        pathname: "/(root)/services/status",
-        params: {
-          status: "success",
-          amount,
-          message: `Your ${selectedPlatform} betting payment was successfully processed. Jolly with our cheap airtime anytime.`,
-          service: "betting",
-        },
-      });
-    } catch (err: any) {
-      showToast({
-        type: "error",
-        title: "Betting payment failed",
-        description: err.message ?? "Something went wrong. Please try again.",
-        duration: 6000,
-      });
+    if (
+      selectedPlatform !== prevPlatform.current &&
+      accountId.length === (selectedPlatform === "Startimes" ? 11 : 10)
+    ) {
+      verifyAccount(accountId, selectedPlatform);
     }
-  };
 
+    // Reset plan selection on platform change
+    if (selectedPlatform !== prevPlatform.current) {
+      setSelectedPlan(null);
+    }
+
+    prevPlatform.current = selectedPlatform;
+  }, [selectedPlatform, subscriptionType, fetchPlans]);
+
+  // ── Account input ──────────────────────────────────────────────────────────
   const handleAccountIdChange = async (text: string) => {
     const digits = text.replace(/[^0-9]/g, "");
     setAccountId(digits);
-    setVerifiedName(null); // reset on every change
+    setVerifiedName(null);
     setVerificationError("");
 
-    const requiredLength = subscriptionType === "startimes" ? 11 : 10; // renew | change → 10, startimes → 11
-
-    if (digits.length !== requiredLength || !selectedPlatform) return;
-
-    setIsVerifying(true);
-    Keyboard.dismiss();
-    try {
-      const response = await fetch("/api/services/verify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          customer_id: digits,
-          service_id: selectedPlatform.toLowerCase(),
-        }),
-      });
-
-      const result = await response.json();
-
-      if (!result.success) {
-        setVerificationError(result.message || "Invalid IUC number");
-        return;
-      }
-
-      // vtu.ng typically returns the account name in data.name or data.customer_name
-      const name = result.data?.name ?? result.data?.customer_name ?? null;
-      setVerifiedName(name);
-    } catch (err: any) {
-      setVerificationError(err.message || "Invalid IUC number");
-    } finally {
-      setIsVerifying(false);
+    if (digits.length === requiredLength && selectedPlatform) {
+      verifyAccount(digits, selectedPlatform);
     }
   };
 
-  const handleCouponSelect = (coupon: Coupon | null) => {
-    setSelectedCoupon(coupon);
+  const handleSubmit = () => {
+    Keyboard.dismiss();
+    setIsLoading(true);
+
+    setTimeout(() => {
+      setIsLoading(false);
+      router.push({
+        pathname: "/(root)/services/summary",
+        params: {
+          summaryData: JSON.stringify({
+            service: "tv",
+            product: "TV Subscription",
+            customerId: accountId,
+            customerName: verifiedName,
+            variation: selectedPlan?.variation_id,
+            platform: selectedPlatform.toLowerCase(),
+            amount: selectedPlan?.price,
+            pointsToEarn: rewardPoints,
+            pointsBalance: 200,
+          }),
+        },
+      });
+    }, 2000);
   };
 
   return (
@@ -307,6 +288,16 @@ const TVService = () => {
               maxLength={selectedPlatform !== "Startimes" ? 10 : 11}
               icon={Tv}
             />
+            {verifiedName && (
+              <View className="flex-row justify-between mt-2 bg-background-dark p-3 rounded">
+                <Text className="text-primary-foregroundMuted font-PoppinsMedium">
+                  Account Name
+                </Text>
+                <Text className="text-primary-foreground font-PoppinsMedium">
+                  {verifiedName}
+                </Text>
+              </View>
+            )}
             {isVerifying && (
               <ActivityIndicator
                 size="small"
@@ -320,36 +311,6 @@ const TVService = () => {
               </Text>
             )}
           </View>
-
-          <TouchableOpacity
-            activeOpacity={0.8}
-            className="flex flex-row justify-between items-center p-2 bg-white dark:bg-background-dark rounded mt-2"
-            onPress={() => setCouponModalVisible(true)}
-          >
-            <View className="flex-row items-center gap-1">
-              <Text className="dark:text-primary-foregroundMuted capitalize font-PoppinsMedium text-xs">
-                Apply Coupons
-              </Text>
-              {/* Show selected coupon name inline if one is applied */}
-              {selectedCoupon && (
-                <View className="bg-brand/10 px-2 py-0.5 rounded-full">
-                  <Text
-                    numberOfLines={1}
-                    className="text-brand font-RobotoBold text-xs"
-                    style={{ includeFontPadding: false }} // ← key fix
-                  >
-                    {selectedCoupon.badge}
-                  </Text>
-                </View>
-              )}
-            </View>
-            <View className="flex-row items-center gap-2">
-              <Text className="text-primary dark:text-primary-foreground font-PoppinsSemiBold text-xs">
-                {AVAILABLE_COUPONS.length}
-              </Text>
-              <ChevronRight color="#595F67" size={15} />
-            </View>
-          </TouchableOpacity>
 
           {selectedPlatform && isFetchingPlans && (
             <View className="items-center py-10 gap-3">
@@ -375,7 +336,6 @@ const TVService = () => {
                 {tvVariations.map((plan) => {
                   const isSelected =
                     selectedPlan?.variation_id === plan.variation_id;
-                  const totalPrice = Number(plan.price) - couponDiscount;
                   return (
                     <TouchableOpacity
                       key={plan.variation_id}
@@ -431,30 +391,8 @@ const TVService = () => {
                           </Text>
                         </View>
                       </View>
-                      <View className="flex-row justify-between gap-2 mt-4 items-center">
-                        <Text
-                          className={cn(
-                            "text-xs font-RobotoBold tracking-wider text-center",
-                            isSelected
-                              ? "text-primary-foreground"
-                              : "text-brand",
-                          )}
-                        >
-                          Current
-                        </Text>
+                      <View className="flex-row justify-end gap-2 mt-4 items-center">
                         <View>
-                          {selectedCoupon && (
-                            <Text
-                              className={cn(
-                                "text-sm font-RobotoBold tracking-wider text-center line-through",
-                                isSelected
-                                  ? "text-primary-foreground/70"
-                                  : "text-foregroundMuted dark:text-gray-600",
-                              )}
-                            >
-                              ₦{Number(plan.price).toLocaleString()}
-                            </Text>
-                          )}
                           <Text
                             className={cn(
                               "text-base font-RobotoBold tracking-wider text-center",
@@ -463,7 +401,7 @@ const TVService = () => {
                                 : "text-foregroundMuted dark:text-gray-400",
                             )}
                           >
-                            ₦{totalPrice.toLocaleString()}
+                            ₦{Number(plan?.price).toLocaleString()}
                           </Text>
                         </View>
                       </View>
@@ -488,38 +426,23 @@ const TVService = () => {
 
           {tvVariations.length > 0 && (
             <CustomButton
-              label={`Pay ₦${selectedPlan ? (Number(selectedPlan?.price) - couponDiscount).toLocaleString() : 0}`}
+              label={
+                isLoading
+                  ? "Processing..."
+                  : selectedPlan
+                    ? `Pay ₦${Number(selectedPlan.price).toLocaleString()}`
+                    : "Pay"
+              }
               containerClassName="bg-brand rounded"
               textClassName="text-white"
-              disabled={!selectedPlan || !accountId || !selectedPlatform}
-              onPress={openPurchaseSheet}
+              disabled={
+                !selectedPlan || !accountId || !selectedPlatform || isLoading
+              }
+              onPress={handleSubmit}
             />
           )}
         </View>
       </ScrollView>
-
-      {/* Coupon selection modal */}
-      <CouponModal
-        visible={couponModalVisible}
-        coupons={AVAILABLE_COUPONS}
-        selectedId={selectedCoupon?.id ?? null}
-        onSelect={handleCouponSelect}
-        onClose={() => setCouponModalVisible(false)}
-      />
-
-      <AppBottomSheet
-        ref={sheetRef}
-        summary={{
-          product: "TV Subscription",
-          customerId: accountId,
-          platform: selectedPlatform,
-          amount: Number(selectedPlan?.price ?? 0) - couponDiscount,
-          pointsToEarn: rewardPoints,
-          service: "tv",
-          package: selectedPlan?.package_bouquet,
-        }}
-        onConfirm={handleConfirmPayment}
-      />
     </SafeAreaView>
   );
 };

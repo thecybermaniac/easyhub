@@ -1,6 +1,6 @@
 import { Coupon } from "@/components/CouponModal";
 import { ElectricityProvider } from "@/components/ElectricitySheet";
-import { SubscriptionType } from "@/types/type";
+import { ArrowUpDown, Ban, Lock, Network, User } from "lucide-react-native";
 
 export const services = [
   {
@@ -8,20 +8,8 @@ export const services = [
     icon: "call-outline",
   },
   {
-    title: "internet",
-    icon: "globe-outline",
-  },
-  {
     title: "data",
     icon: "wifi-outline",
-  },
-  {
-    title: "education",
-    icon: "book-outline",
-  },
-  {
-    title: "betting",
-    icon: "football-outline",
   },
   {
     title: "power",
@@ -46,27 +34,6 @@ export const bettingPlatforms = [
   "CloudBet",
   "NairaBet",
   "SupaBet",
-];
-
-export const subscriptionTypes: SubscriptionType[] = [
-  {
-    title: "renew subscription",
-    description:
-      "Use this option to renew your DStv or GOtv subscription if it has expired.",
-    key: "renew",
-  },
-  {
-    title: "change subscription",
-    description:
-      "Use this option to activate a new DStv or GOtv decoder or change your current package.",
-    key: "change",
-  },
-  {
-    title: "startimes subscription",
-    description:
-      "Use this option for Startimes subscriptions. Renewal and package change options are available only for DStv and GOtv.",
-    key: "startimes",
-  },
 ];
 
 export const ELECTRICITY_PROVIDERS: ElectricityProvider[] = [
@@ -159,5 +126,33 @@ export const AVAILABLE_COUPONS: Coupon[] = [
     badge: "₦50 off",
     expiry: "Expires Jan 15, 2026",
     service: "power",
+  },
+];
+
+export const settingsCategories = [
+  {
+    title: "personal information",
+    description: "Edit your personal information",
+    icon: User,
+  },
+  {
+    title: "service preferences",
+    description: "Set a primary account for each service",
+    icon: Network,
+  },
+  {
+    title: "account login",
+    description: "Manage account login and password",
+    icon: Lock,
+  },
+  {
+    title: "transactions",
+    description: "Manage your transaction PIN",
+    icon: ArrowUpDown,
+  },
+  {
+    title: "deactivate account",
+    description: "Deactivate or delete your acccout",
+    icon: Ban,
   },
 ];

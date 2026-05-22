@@ -1,12 +1,15 @@
-import { Button } from "@/components/ui/button";
-import { Text } from "@/components/ui/text";
+import CustomButton from "@/components/CustomButton";
+import { settingsCategories } from "@/constants/data";
+import { useUserStore } from "@/store/user-store";
 import { useAuth } from "@clerk/expo";
 import { router } from "expo-router";
+import { ChevronRight, UserCircle } from "lucide-react-native";
 import React from "react";
-import { ScrollView } from "react-native";
+import { ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const ProfileScreen = () => {
+  const { user } = useUserStore();
   const { signOut } = useAuth();
 
   const handleLogout = async () => {
@@ -14,12 +17,48 @@ const ProfileScreen = () => {
     router.push("/(auth)/sign-in");
   };
   return (
-    <SafeAreaView>
-      <ScrollView>
-        <Text>Profile</Text>
-        <Button onPress={handleLogout}>
-          <Text>Logout</Text>
-        </Button>
+    <SafeAreaView className="bg-background-brandDark flex-1">
+      <ScrollView className="p-5">
+        <View className="bg-background-dark p-4 rounded mb-4 flex-row items-center gap-2">
+          <UserCircle size={40} color="#6b7280" />
+          <View>
+            <Text className="text-primary-foreground font-PoppinsMedium text-base">
+              {user?.name}
+            </Text>
+            <Text className="text-primary-foregroundMuted font-PoppinsRegular">
+              Active since July, 2024
+            </Text>
+          </View>
+        </View>
+        <View className="flex-col bg-background-dark p-4 rounded gap-4">
+          {settingsCategories.map((set, index) => {
+            const Icon = set.icon;
+            return (
+              <>
+                <View className="flex-row justify-between items-center">
+                  <View className="flex-row items-center gap-4">
+                    <Icon color="#065f46" size={24} />
+                    <View>
+                      <Text className="text-primary-foreground font-PoppinsMedium capitalize">
+                        {set.title}
+                      </Text>
+                      <Text className="text-primary-foregroundMuted text-xs font-PoppinsRegular">
+                        {set.description}
+                      </Text>
+                    </View>
+                  </View>
+                  <TouchableOpacity className="flex-row justify-end w-10">
+                    <ChevronRight color="#6b7280" />
+                  </TouchableOpacity>
+                </View>
+                {index < settingsCategories.length - 1 && (
+                  <View className="w-full h-px bg-primary-foregroundMuted/10" />
+                )}
+              </>
+            );
+          })}
+        </View>
+        <CustomButton label="Logout" containerClassName="mt-10" />
       </ScrollView>
     </SafeAreaView>
   );

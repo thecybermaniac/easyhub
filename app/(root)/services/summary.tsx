@@ -4,6 +4,12 @@ import PinBottomSheet from "@/components/PinBottomSheet";
 import { AVAILABLE_COUPONS } from "@/constants/data";
 import { ToastContext } from "@/constants/toast/ToastContext";
 import { appwriteConfig, db } from "@/lib/appwrite/config";
+import {
+  handleAirtimePurchase,
+  handleDataPurchase,
+  handlePowerPurchase,
+  handleTvPurchase,
+} from "@/lib/functions";
 import { calculateDiscount, cn } from "@/lib/utils";
 import { useUserStore } from "@/store/user-store";
 import { Ionicons } from "@expo/vector-icons";
@@ -21,6 +27,7 @@ interface PaymentSummary {
 
   product: string;
   customerId: string;
+  customerName?: string;
 
   phone?: string;
   variation?: string;
@@ -60,13 +67,17 @@ const SERVICE_ROWS: Record<ServiceType, SummaryRow[]> = {
     {
       type: "text",
       label: "Phone Number",
-      key: "phone",
+      key: "customerId",
     },
     {
       type: "text",
       label: "Network",
       key: "platform",
-      accent: true,
+    },
+    {
+      type: "text",
+      label: "Amount",
+      key: "amount",
     },
   ],
 
@@ -79,13 +90,22 @@ const SERVICE_ROWS: Record<ServiceType, SummaryRow[]> = {
     {
       type: "text",
       label: "Phone Number",
-      key: "phone",
+      key: "customerId",
     },
     {
       type: "text",
       label: "Network",
       key: "platform",
-      accent: true,
+    },
+    {
+      type: "text",
+      label: "Plan",
+      key: "package",
+    },
+    {
+      type: "text",
+      label: "Bundle Price",
+      key: "amount",
     },
   ],
 
@@ -102,6 +122,11 @@ const SERVICE_ROWS: Record<ServiceType, SummaryRow[]> = {
     },
     {
       type: "text",
+      label: "Account Name",
+      key: "customerName",
+    },
+    {
+      type: "text",
       label: "Package",
       key: "package",
     },
@@ -109,6 +134,11 @@ const SERVICE_ROWS: Record<ServiceType, SummaryRow[]> = {
       type: "text",
       label: "Service Platform",
       key: "platform",
+    },
+    {
+      type: "text",
+      label: "Package Price",
+      key: "amount",
     },
   ],
 
@@ -153,6 +183,16 @@ export default function ServiceSummaryScreen() {
     sheetRef.current?.expand();
   };
 
+  const SERVICE_HANDLERS: Record<
+    ServiceType,
+    () => Promise<{ successMessage: string; statusParams: Record<string, any> }>
+  > = {
+    power: () => handlePowerPurchase(summary),
+    airtime: () => handleAirtimePurchase(summary),
+    data: () => handleDataPurchase(summary),
+    tv: () => handleTvPurchase(summary),
+  };
+
   const rows = useMemo(
     () => [...SERVICE_ROWS[summary.service], ...GLOBAL_ROWS],
     [summary.service],
@@ -164,32 +204,10 @@ export default function ServiceSummaryScreen() {
 
   const handleCompletePurchase = async (pin: string) => {
     try {
-      // ── Step 1: Purchase electricity via API route ─────────────────
-      const response = await fetch("/api/services/electricity", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          customer_id: summary.customerId,
-          service_id: summary.product,
-          variation_id: summary.variation,
-          amount: summary.amount,
-        }),
-      });
+      const handler = SERVICE_HANDLERS[summary.service];
+      const { successMessage, statusParams } = await handler();
 
-      const result = await response.json();
-
-      if (!result.success) {
-        showToast({
-          type: "error",
-          title: "Electricity purchase failed.",
-          description:
-            result.message ?? "Something went wrong. Please try again.",
-          duration: 6000,
-        });
-        return;
-      }
-
-      // ── Step 2: Deduct balance ─────────────────────────────────────
+      // ── Deduct balance (shared across all services) ──────────────────
       const currentBalance = parseFloat(user?.balance ?? "0");
       const discount = calculateDiscount(
         summary.amount,
@@ -206,7 +224,6 @@ export default function ServiceSummaryScreen() {
         data: { balance: newBalance.toString() },
       });
 
-      // ── Step 3: Update local store & navigate ──────────────────────
       setUser((prev) =>
         prev ? { ...prev, balance: newBalance.toString() } : prev,
       );
@@ -216,19 +233,16 @@ export default function ServiceSummaryScreen() {
         params: {
           status: "success",
           amount: summary.amount,
-          message: `Your electricity purchase was successful. Token: ${result.data?.token ?? "See SMS for token"}.`,
-          service: "power",
-          token: result.data?.token,
-          units: result.data?.units,
-          customerName: result.data?.customer_name,
+          message: successMessage,
+          ...statusParams,
         },
       });
     } catch (err: any) {
       showToast({
         type: "error",
-        title: "Electricity purchase failed",
+        title: "Purchase failed",
         description: err.message ?? "Something went wrong. Please try again.",
-        duration: 6000,
+        duration: 8000,
       });
     }
   };
@@ -344,7 +358,9 @@ export default function ServiceSummaryScreen() {
               />
               <View>
                 <Text className="dark:text-primary-foreground capitalize font-PoppinsMedium text-sm">
-                  {selectedCoupon ? selectedCoupon.title : "2 Active"}
+                  {selectedCoupon
+                    ? selectedCoupon.title
+                    : `${AVAILABLE_COUPONS.length} Active`}
                 </Text>
                 <Text
                   className={cn(

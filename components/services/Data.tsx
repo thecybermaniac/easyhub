@@ -1,12 +1,12 @@
 import { ToastContext } from "@/constants/toast/ToastContext";
 import usePhoneValidation from "@/hooks/usePhoneValidation";
 import { appwriteConfig, db } from "@/lib/appwrite/config";
-import { cn, getCarrierSlug } from "@/lib/utils";
+import { calculateRewardPoints, getCarrierSlug } from "@/lib/utils";
 import { useUserStore } from "@/store/user-store";
 import { DataVariation } from "@/types/type";
 import BottomSheet from "@gorhom/bottom-sheet";
 import { router } from "expo-router";
-import { ArrowLeft, ChevronRight, Wifi } from "lucide-react-native";
+import { ArrowLeft, ChevronDown, Wifi } from "lucide-react-native";
 import React, {
   useCallback,
   useContext,
@@ -25,14 +25,11 @@ import {
 } from "react-native";
 import { Query } from "react-native-appwrite";
 import { SafeAreaView } from "react-native-safe-area-context";
-import AppBottomSheet from "../AppBottomSheet";
-import CouponModal, { Coupon } from "../CouponModal";
+import { Coupon } from "../CouponModal";
 import CustomButton from "../CustomButton";
+import DataPlanSheet from "../DataPlanSheet";
 import PhoneInputBlock from "../PhoneInputBlock";
 import TodoCard from "../TodoCard";
-import { Separator } from "../ui/separator";
-
-const VTU_DATA_URL = "https://vtu.ng/wp-json/api/v2/variations/data";
 
 const AVAILABLE_COUPONS: Coupon[] = [
   {
@@ -53,17 +50,6 @@ const AVAILABLE_COUPONS: Coupon[] = [
   },
 ];
 
-const PRESET_AMOUNTS = [
-  "50",
-  "100",
-  "200",
-  "500",
-  "1000",
-  "1500",
-  "2000",
-  "5000",
-];
-
 const DataService = () => {
   const { user, setUser } = useUserStore();
   const { showToast } = useContext(ToastContext);
@@ -77,21 +63,30 @@ const DataService = () => {
   const colorScheme = useColorScheme();
   const isDarkMode = colorScheme === "dark";
 
-  const [amount, setAmount] = useState(0);
   const [couponModalVisible, setCouponModalVisible] = useState(false);
   const [selectedCoupon, setSelectedCoupon] = useState<Coupon | null>(null);
+
+  // ── Plan state ─────────────────────────────────────────────────────────────
+  // Cache: keyed by carrier slug so plans survive phone-number edits
+  const planCache = useRef<Record<string, DataVariation[]>>({});
   const [plans, setPlans] = useState<DataVariation[]>([]);
   const [isFetchingPlans, setIsFetchingPlans] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState<DataVariation | null>(null);
-  const [activeTab, setActiveTab] = useState<
-    "daily" | "weekly" | "monthly" | "hot"
-  >("hot");
+  const [planSheetVisible, setPlanSheetVisible] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
 
   const sheetRef = useRef<BottomSheet>(null);
   const carrierSlug = carrierInfo ? getCarrierSlug(carrierInfo.carrier) : null;
-  const couponDiscount = selectedCoupon ? selectedCoupon.discount : 0;
+  const rewardPoints = calculateRewardPoints(Number(selectedPlan?.price));
 
+  // ── Fetch (with cache) ─────────────────────────────────────────────────────
   const fetchPlans = useCallback(async (serviceId: string) => {
+    // Return cached result immediately — no spinner, no refetch
+    if (planCache.current[serviceId]) {
+      setPlans(planCache.current[serviceId]);
+      return;
+    }
+
     setIsFetchingPlans(true);
     try {
       const response = await db.listRows({
@@ -103,9 +98,10 @@ const DataService = () => {
         ],
       });
 
-      setPlans(response.rows as unknown as DataVariation[]);
+      const fetched = response.rows as unknown as DataVariation[];
+      planCache.current[serviceId] = fetched; // store in cache
+      setPlans(fetched);
     } catch (error: any) {
-      Keyboard.dismiss();
       showToast({
         type: "error",
         title: "Error fetching data variations",
@@ -120,82 +116,44 @@ const DataService = () => {
   useEffect(() => {
     if (carrierSlug) {
       fetchPlans(carrierSlug);
-      setActiveTab("hot");
-    } else {
-      setPlans([]);
-      setSelectedPlan(null);
+      // Do NOT reset selectedPlan here — keep last selection until user changes it
     }
+    // Intentionally NOT clearing plans when carrierSlug is null:
+    // the last loaded plans remain visible until a new carrier triggers a fetch.
   }, [carrierSlug, fetchPlans]);
 
-  const openPurchaseSheet = () => {
-    sheetRef.current?.expand();
-  };
+  // Reset selection when carrier actually changes to a different network
+  const prevCarrierSlug = useRef<string | null>(null);
+  useEffect(() => {
+    if (carrierSlug && carrierSlug !== prevCarrierSlug.current) {
+      setSelectedPlan(null);
+      prevCarrierSlug.current = carrierSlug;
+    }
+  }, [carrierSlug]);
 
-  const handleConfirmPayment = async (pin: string) => {
-    try {
-      // ── Step 1: Purchase airtime via API route ─────────────────
-      const response = await fetch("/api/topup/data", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          phone: phoneNumber,
-          variation_id: selectedPlan?.variation_id,
-          plan_name: selectedPlan?.bundle_name,
-          network_id: carrierSlug ?? "mtn",
-        }),
-      });
+  const handleSubmit = () => {
+    Keyboard.dismiss();
+    setIsLoading(true);
 
-      const result = await response.json();
-
-      if (!result.success) {
-        showToast({
-          type: "error",
-          title: "Data purchase failed.",
-          description:
-            result.message ?? "Something went wrong. Please try again.",
-          duration: 6000,
-        });
-        return;
-      }
-
-      const currentBalance = parseFloat(user?.balance ?? "0");
-      const newBalance =
-        currentBalance - Number(amount) - Number(selectedCoupon?.discount);
-
-      await db.updateRow({
-        databaseId: appwriteConfig.dbId,
-        tableId: "users",
-        rowId: user!.$id,
-        data: { balance: newBalance.toString() },
-      });
-
-      // ── Step 3: Update local store & navigate ──────────────────
-      setUser((prev) =>
-        prev ? { ...prev, balance: newBalance.toString() } : prev,
-      );
-      router.replace({
-        pathname: "/(root)/services/status",
+    setTimeout(() => {
+      setIsLoading(false);
+      router.push({
+        pathname: "/(root)/services/summary",
         params: {
-          status: "success",
-          amount: selectedPlan?.price,
-          message:
-            "Your data purchase was successfully processed. Jolly with our affordable data anytime.",
-          service: "data",
-          phoneNumber,
+          summaryData: JSON.stringify({
+            service: "data",
+            product: "Mobile Data",
+            customerId: phoneNumber,
+            amount: selectedPlan?.price,
+            variation: selectedPlan?.variation_id,
+            package: `${selectedPlan?.bundle_name} ${selectedPlan?.category} Plan`,
+            platform: carrierInfo?.carrier,
+            pointsToEarn: rewardPoints,
+            pointsBalance: 200,
+          }),
         },
       });
-    } catch (err: any) {
-      showToast({
-        type: "error",
-        title: "Data purchase failed",
-        description: err.message ?? "Something went wrong. Please try again.",
-        duration: 6000,
-      });
-    }
-  };
-
-  const handleCouponSelect = (coupon: Coupon | null) => {
-    setSelectedCoupon(coupon);
+    }, 2000);
   };
 
   return (
@@ -212,6 +170,7 @@ const DataService = () => {
           </Text>
         </TouchableOpacity>
       </View>
+
       <ScrollView className="h-full" keyboardShouldPersistTaps="handled">
         <View className="p-5 gap-4">
           <TodoCard
@@ -221,6 +180,7 @@ const DataService = () => {
             isDarkMode={isDarkMode}
             onPress={() => setCouponModalVisible(true)}
           />
+
           <PhoneInputBlock
             phoneNumber={phoneNumber}
             setPhoneNumber={setPhoneNumber}
@@ -230,37 +190,8 @@ const DataService = () => {
             isDarkMode={isDarkMode}
           />
 
-          <TouchableOpacity
-            activeOpacity={0.8}
-            className="flex flex-row justify-between items-center p-2 bg-white dark:bg-background-dark rounded mt-2"
-            onPress={() => setCouponModalVisible(true)}
-          >
-            <View className="flex-row items-center gap-1">
-              <Text className="dark:text-primary-foregroundMuted text-foregroundMuted capitalize font-PoppinsMedium text-xs">
-                Apply Coupons
-              </Text>
-              {/* Show selected coupon name inline if one is applied */}
-              {selectedCoupon && (
-                <View className="bg-brand/10 px-2 py-0.5 rounded-full">
-                  <Text
-                    numberOfLines={1}
-                    className="text-brand font-RobotoBold text-xs"
-                    style={{ includeFontPadding: false }} // ← key fix
-                  >
-                    {selectedCoupon.badge}
-                  </Text>
-                </View>
-              )}
-            </View>
-            <View className="flex-row items-center gap-2">
-              <Text className="text-primary dark:text-primary-foreground font-PoppinsSemiBold text-xs">
-                {AVAILABLE_COUPONS.length}
-              </Text>
-              <ChevronRight color="#595F67" size={15} />
-            </View>
-          </TouchableOpacity>
-
-          {carrierInfo && isFetchingPlans && (
+          {/* Loading indicator — only on first fetch (cache miss) */}
+          {isFetchingPlans && (
             <View className="items-center py-10 gap-3">
               <ActivityIndicator size="large" color="#065f46" />
               <Text className="text-sm font-PoppinsMedium text-gray-400 dark:text-gray-500">
@@ -269,162 +200,57 @@ const DataService = () => {
             </View>
           )}
 
-          {carrierInfo && plans.length > 0 && !isFetchingPlans && (
+          {/* Plan selector — shown whenever we have plans (cached or fresh) */}
+          {plans.length > 0 && !isFetchingPlans && (
             <View>
               <Text className="font-PoppinsMedium text-primary dark:text-white mb-1">
-                Data Plans
+                Data Plan
               </Text>
-              {/* Tabs */}
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                keyboardShouldPersistTaps="handled"
-                className="mb-4"
+              <TouchableOpacity
+                activeOpacity={0.8}
+                className="flex flex-row justify-between items-center bg-white dark:bg-background-dark p-4 rounded border border-border dark:border-gray-700"
+                onPress={() => setPlanSheetVisible(true)}
               >
-                <View className="flex-row gap-2">
-                  {(["hot", "daily", "weekly", "monthly"] as const).map(
-                    (tab) => (
-                      <TouchableOpacity
-                        key={tab}
-                        activeOpacity={0.8}
-                        onPress={() => setActiveTab(tab)}
-                        className={`px-4 py-1.5 rounded border ${
-                          activeTab === tab
-                            ? "bg-brand border-brand"
-                            : "bg-transparent border-border dark:border-gray-600"
-                        }`}
-                      >
-                        <Text
-                          className={`text-xs font-PoppinsSemiBold capitalize ${
-                            activeTab === tab
-                              ? "text-white"
-                              : "text-gray-500 dark:text-gray-400"
-                          }`}
-                        >
-                          {tab === "hot" ? "🔥 Hot Deals" : tab}
+                {selectedPlan ? (
+                  <View className="flex flex-row gap-3 items-center flex-1">
+                    <View className="w-9 h-9 rounded items-center justify-center bg-brand/10 dark:bg-brand/15">
+                      <Wifi size={16} color="#065f46" />
+                    </View>
+                    <View className="flex-1">
+                      <Text className="font-PoppinsSemiBold dark:text-primary-foreground text-sm capitalize">
+                        {selectedPlan.bundle_name}
+                      </Text>
+                      <Text className="font-PoppinsMedium text-xs text-foregroundMuted dark:text-gray-400">
+                        {selectedPlan.validity}
+                      </Text>
+                    </View>
+                    <View className="items-end">
+                      {selectedCoupon && (
+                        <Text className="text-xs font-RobotoBold text-gray-400 line-through">
+                          ₦{Number(selectedPlan.price).toLocaleString()}
                         </Text>
-                      </TouchableOpacity>
-                    ),
-                  )}
-                </View>
-              </ScrollView>
-
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                keyboardShouldPersistTaps="handled"
-                contentContainerStyle={{ gap: 8, paddingBottom: 4 }}
-              >
-                {plans
-                  .filter((plan) =>
-                    activeTab === "hot"
-                      ? plan.is_hot_deal === true
-                      : plan.category === activeTab,
-                  )
-                  .map((plan) => {
-                    const isSelected =
-                      selectedPlan?.variation_id === plan.variation_id;
-                    const totalPrice = Number(plan.sale_price) - couponDiscount;
-                    return (
-                      <TouchableOpacity
-                        key={plan.variation_id}
-                        activeOpacity={0.8}
-                        onPress={() => setSelectedPlan(plan)}
-                        className={cn(
-                          "w-[160px] h-[120px] rounded p-6 gap-1 border relative",
-                          isSelected
-                            ? "border-brand bg-brand/50 dark:bg-brand/20"
-                            : "border-border dark:border-gray-700",
-                        )}
-                      >
-                        <View className="flex-row items-center justify-center gap-2 w-full mt-4">
-                          <Text
-                            className={cn(
-                              "text-base font-PoppinsBold capitalize",
-                              isSelected
-                                ? "text-brand"
-                                : "text-gray-500 dark:text-white",
-                            )}
-                          >
-                            {plan.bundle_name}
-                          </Text>
-                          <Separator
-                            className={cn("w-4", isSelected && "!bg-brand")}
-                          />
-                          <Text
-                            numberOfLines={1}
-                            className={cn(
-                              "text-base font-PoppinsBold capitalize",
-                              isSelected
-                                ? "text-brand"
-                                : "text-gray-500 dark:text-white",
-                            )}
-                          >
-                            {plan.validity}
-                          </Text>
-                        </View>
-                        <View className="flex-row justify-center mt-auto gap-2 items-center">
-                          {selectedCoupon && (
-                            <Text
-                              className={cn(
-                                "text-xs font-RobotoBold tracking-wider text-center line-through",
-                                isSelected
-                                  ? "text-primary-foreground"
-                                  : "text-foregroundMuted dark:text-gray-600",
-                              )}
-                            >
-                              ₦{Number(plan.price).toLocaleString()}
-                            </Text>
-                          )}
-                          <Text
-                            className={cn(
-                              "text-sm font-RobotoBold tracking-wider text-center",
-                              isSelected
-                                ? "text-primary-foreground"
-                                : "text-foregroundMuted dark:text-gray-400",
-                            )}
-                          >
-                            ₦{totalPrice.toLocaleString()}
-                          </Text>
-                        </View>
-                        {plan.points && (
-                          <View
-                            className={cn(
-                              "rounded-full w-[50px] py-1 absolute right-2 top-2",
-                              isSelected
-                                ? "bg-brand"
-                                : "bg-brand/50 dark:bg-brand/20",
-                            )}
-                          >
-                            <Text
-                              className={cn(
-                                "font-PoppinsBold text-[10px] text-center",
-                                isSelected ? "text-white" : "text-brand",
-                              )}
-                            >
-                              +{plan.points} Pts
-                            </Text>
-                          </View>
-                        )}
-                      </TouchableOpacity>
-                    );
-                  })}
-              </ScrollView>
-
-              {/* Empty state per tab */}
-              {plans.filter((p) =>
-                activeTab === "hot" ? p.is_hot_deal : p.category === activeTab,
-              ).length === 0 && (
-                <View className="items-center py-8 gap-2">
-                  <Text className="text-sm font-PoppinsMedium text-gray-400 dark:text-gray-600 text-center">
-                    No {activeTab} plans available
+                      )}
+                      <Text className="text-sm font-RobotoBold text-brand">
+                        ₦{selectedPlan.price}
+                      </Text>
+                    </View>
+                  </View>
+                ) : (
+                  <Text className="font-PoppinsMedium text-sm text-foregroundMuted dark:text-gray-400">
+                    Select a data plan
                   </Text>
-                </View>
-              )}
+                )}
+                <ChevronDown
+                  color={isDarkMode ? "#9CA3AF" : "#595F67"}
+                  size={20}
+                  style={{ marginLeft: 8 }}
+                />
+              </TouchableOpacity>
             </View>
           )}
 
-          {!carrierInfo && !isFetchingPlans && (
+          {/* Empty state */}
+          {!carrierInfo && !isFetchingPlans && plans.length === 0 && (
             <View className="items-center justify-center h-[155px] gap-2">
               <Wifi size={44} color={isDarkMode ? "#374151" : "#e5e7eb"} />
               <Text className="text-sm font-PoppinsMedium text-gray-400 dark:text-gray-600 text-center">
@@ -435,40 +261,33 @@ const DataService = () => {
 
           {plans.length > 0 && (
             <CustomButton
-              label="Buy Data"
+              label={
+                isLoading
+                  ? "Processing..."
+                  : selectedPlan
+                    ? `Pay ₦${Number(selectedPlan.price).toLocaleString()}`
+                    : "Pay"
+              }
               containerClassName="rounded bg-brand"
               textClassName="text-white"
-              disabled={!carrierInfo || !selectedPlan}
-              onPress={openPurchaseSheet}
+              disabled={!carrierInfo || !selectedPlan || isLoading}
+              onPress={handleSubmit}
             />
           )}
         </View>
       </ScrollView>
 
-      {/* Coupon selection modal */}
-      <CouponModal
-        visible={couponModalVisible}
-        coupons={AVAILABLE_COUPONS}
-        selectedId={selectedCoupon?.id ?? null}
-        onSelect={handleCouponSelect}
-        onClose={() => setCouponModalVisible(false)}
-      />
-
-      <AppBottomSheet
-        ref={sheetRef}
-        summary={{
-          product: `${selectedPlan?.bundle_name} ${selectedPlan?.validity} Data Bundle`,
-          customerId: phoneNumber,
-          carrier: carrierInfo?.carrier ?? "Unknown",
-          amount: Number(selectedPlan?.sale_price ?? 0) - couponDiscount,
-          pointsToEarn: selectedPlan?.points,
-          pointsBalance: 100,
-          setTotalAmount: (amt) => {
-            setAmount(amt);
-          },
-          service: "data",
+      {/* Data plan selection sheet */}
+      <DataPlanSheet
+        visible={planSheetVisible}
+        plans={plans}
+        selectedId={selectedPlan?.variation_id ?? null}
+        onSelect={(plan) => {
+          setSelectedPlan(plan);
+          setPlanSheetVisible(false);
         }}
-        onConfirm={handleConfirmPayment}
+        onClose={() => setPlanSheetVisible(false)}
+        isDarkMode={isDarkMode}
       />
     </SafeAreaView>
   );

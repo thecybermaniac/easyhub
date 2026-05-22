@@ -53,7 +53,7 @@ export const getCarrierSlug = (carrier: string): string | null => {
 
 export const getCarrierLogo = (carrier: string) => {
   const slug = getCarrierSlug(carrier);
-  if (slug === "mtn") return require("@/assets/carriers/mtn.png");
+  if (slug === "mtn") return require("@/assets/carriers/mtn.jpg");
   if (slug === "glo") return require("@/assets/carriers/glo.png");
   if (slug === "airtel") return require("@/assets/carriers/airtel.png");
   if (slug === "9mobile") return require("@/assets/carriers/etisalat.png");

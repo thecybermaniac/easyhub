@@ -1,18 +1,4 @@
-const VALID_PLATFORMS = [
-  "1xBet",
-  "BangBet",
-  "Bet9ja",
-  "BetKing",
-  "BetLand",
-  "BetLion",
-  "BetWay",
-  "CloudBet",
-  "LiveScoreBet",
-  "MerryBet",
-  "NaijaBet",
-  "NairaBet",
-  "SupaBet",
-] as const;
+const VALID_PLATFORMS = ["dstv", "gotv", "startimes"] as const;
 type Platform = (typeof VALID_PLATFORMS)[number];
 
 // ── Obtain a fresh JWT from vtu.ng ────────────────────────────────
@@ -64,6 +50,7 @@ const TVSubscription = async (
   service_id: string,
   variation_id: string,
   subscription_type: string,
+  amount: number,
 ) => {
   const request_id = `easyhub_data_${Math.floor(Math.random() * 1_000_000)}`;
 
@@ -79,6 +66,7 @@ const TVSubscription = async (
       service_id,
       variation_id,
       subscription_type,
+      amount,
     }),
   });
 
@@ -97,11 +85,14 @@ export async function POST(request: Request) {
     );
   }
 
-  const { customer_id, service_id, amount } = body as {
-    customer_id?: string;
-    service_id?: string;
-    amount?: number;
-  };
+  const { customer_id, service_id, amount, subscription_type, variation_id } =
+    body as {
+      customer_id?: string;
+      service_id?: string;
+      amount?: number;
+      subscription_type: string;
+      variation_id: string;
+    };
 
   // ── Validate ───────────────────────────────────────────────────
   if (!customer_id || !service_id || !amount) {
@@ -157,7 +148,14 @@ export async function POST(request: Request) {
 
   let vtuResponse: any;
   try {
-    vtuResponse = await TVSubscription(jwt, customer_id, service_id, amount);
+    vtuResponse = await TVSubscription(
+      jwt,
+      customer_id,
+      service_id,
+      variation_id,
+      subscription_type,
+      amount,
+    );
   } catch (err: any) {
     console.error("[betting] vtu.ng request failed:", err.message);
     return Response.json(

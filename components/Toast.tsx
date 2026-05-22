@@ -106,8 +106,8 @@ const Toast = ({ toast, onDismiss }: ToastProps) => {
         {
           opacity,
           transform: [{ translateY }],
-          backgroundColor: isDark ? "#0D0F10" : "#ffffff",
-          borderColor: isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.08)",
+          backgroundColor: "#131619",
+          borderColor: "#6b7280",
         },
       ]}
     >
@@ -196,16 +196,16 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    borderRadius: 14,
-    borderWidth: 0.5,
+    borderRadius: 4,
+    borderWidth: 0,
     paddingVertical: 12,
     paddingHorizontal: 14,
     overflow: "hidden",
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.07,
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.1,
     shadowRadius: 8,
-    elevation: 4,
+    elevation: 8,
   },
   iconWrap: {
     width: 30,

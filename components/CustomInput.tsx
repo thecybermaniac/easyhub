@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { CarrierInfo } from "@/types/type";
 import { Eye, EyeOff } from "lucide-react-native";
 import React, { useState } from "react";
 import {
@@ -6,7 +7,7 @@ import {
   TextInput,
   TouchableOpacity,
   useColorScheme,
-  View,
+  View
 } from "react-native";
 import { Separator } from "./ui/separator";
 
@@ -19,6 +20,7 @@ interface InputProps {
   secureTextEntry?: boolean;
   maxLength?: number;
   amountField?: boolean;
+  carrierInfo?: CarrierInfo | null;
   onChangeText: (text: string) => void;
 }
 
@@ -31,6 +33,7 @@ const CustomInput = ({
   secureTextEntry = false,
   maxLength,
   amountField,
+  carrierInfo,
   onChangeText,
 }: InputProps) => {
   const colorScheme = useColorScheme();
@@ -81,6 +84,20 @@ const CustomInput = ({
             <Separator orientation="vertical" className="h-6 mx-2" />
           </>
         )}
+
+        {/* {carrierInfo && (
+          <>
+            <View className="w-8 h-8 rounded-full">
+              <Image
+                source={getCarrierLogo(carrierInfo.carrier)}
+                resizeMode="cover"
+                className="w-full h-full rounded-full"
+              />
+            </View>
+            <Separator orientation="vertical" className="h-6 mx-2" />
+          </>
+        )} */}
+
         <View className="flex-1 relative">
           {/* Placeholder */}
           {!value && placeholder && (
