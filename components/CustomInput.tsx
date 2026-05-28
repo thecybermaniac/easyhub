@@ -7,7 +7,7 @@ import {
   TextInput,
   TouchableOpacity,
   useColorScheme,
-  View
+  View,
 } from "react-native";
 import { Separator } from "./ui/separator";
 
@@ -33,7 +33,6 @@ const CustomInput = ({
   secureTextEntry = false,
   maxLength,
   amountField,
-  carrierInfo,
   onChangeText,
 }: InputProps) => {
   const colorScheme = useColorScheme();

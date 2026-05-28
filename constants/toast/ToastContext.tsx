@@ -5,8 +5,7 @@ import React, { createContext, useCallback, useRef, useState } from "react";
 export type ToastType = "success" | "error" | "warning" | "info";
 
 export interface ToastOptions {
-  title: string;
-  description?: string;
+  message: string;
   type: ToastType;
   duration?: number;
 }

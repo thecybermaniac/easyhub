@@ -472,6 +472,6 @@ const Row = ({
   </View>
 );
 
-const Divider = () => (
+export const Divider = () => (
   <View className="h-px bg-border dark:bg-primary-foregroundMuted/5" />
 );

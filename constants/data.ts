@@ -1,6 +1,6 @@
 import { Coupon } from "@/components/CouponModal";
 import { ElectricityProvider } from "@/components/ElectricitySheet";
-import { ArrowUpDown, Ban, Lock, Network, User } from "lucide-react-native";
+import { Ban, Lock, Network, User } from "lucide-react-native";
 
 export const services = [
   {
@@ -131,28 +131,27 @@ export const AVAILABLE_COUPONS: Coupon[] = [
 
 export const settingsCategories = [
   {
+    id: "personal",
     title: "personal information",
     description: "Edit your personal information",
     icon: User,
   },
   {
+    id: "services",
     title: "service preferences",
     description: "Set a primary account for each service",
     icon: Network,
   },
   {
-    title: "account login",
-    description: "Manage account login and password",
+    id: "account",
+    title: "account Security",
+    description: "Manage your password and secure your account",
     icon: Lock,
   },
   {
-    title: "transactions",
-    description: "Manage your transaction PIN",
-    icon: ArrowUpDown,
-  },
-  {
+    id: "deactivate",
     title: "deactivate account",
-    description: "Deactivate or delete your acccout",
+    description: "Deactivate or delete your account permanently",
     icon: Ban,
   },
 ];

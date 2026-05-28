@@ -30,14 +30,18 @@ const ProfileScreen = () => {
             </Text>
           </View>
         </View>
-        <View className="flex-col bg-background-dark p-4 rounded gap-4">
+        <View className="flex-col bg-background-dark rounded px-2">
           {settingsCategories.map((set, index) => {
             const Icon = set.icon;
             return (
-              <>
-                <View className="flex-row justify-between items-center">
-                  <View className="flex-row items-center gap-4">
-                    <Icon color="#065f46" size={24} />
+              <View key={index} className="w-full">
+                <TouchableOpacity
+                  className="flex-row justify-between items-center py-4"
+                  activeOpacity={0.8}
+                  onPress={() => router.push(`/settings?id=${set.id}`)}
+                >
+                  <View className="flex-row items-center gap-4 pl-2">
+                    <Icon color="#065f46" size={20} />
                     <View>
                       <Text className="text-primary-foreground font-PoppinsMedium capitalize">
                         {set.title}
@@ -47,14 +51,14 @@ const ProfileScreen = () => {
                       </Text>
                     </View>
                   </View>
-                  <TouchableOpacity className="flex-row justify-end w-10">
-                    <ChevronRight color="#6b7280" />
+                  <TouchableOpacity>
+                    <ChevronRight color="#6b7280" size={15} />
                   </TouchableOpacity>
-                </View>
+                </TouchableOpacity>
                 {index < settingsCategories.length - 1 && (
                   <View className="w-full h-px bg-primary-foregroundMuted/10" />
                 )}
-              </>
+              </View>
             );
           })}
         </View>

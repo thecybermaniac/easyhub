@@ -1,45 +1,35 @@
 import { ToastItem } from "@/constants/toast/ToastContext";
-import {
-  AlertTriangle,
-  CheckCircle,
-  Info,
-  X,
-  XCircle,
-} from "lucide-react-native";
+import { Ionicons } from "@expo/vector-icons";
 import React, { useEffect, useRef } from "react";
-import {
-  Animated,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  useColorScheme,
-  View,
-} from "react-native";
+import { Animated, StyleSheet, Text, useColorScheme, View } from "react-native";
 
 const TOAST_CONFIG = {
   success: {
-    icon: CheckCircle,
-    color: "#1D9E75",
-    lightBg: "#E1F5EE",
-    darkBg: "#085041",
+    iconName: "checkmark-circle",
+    color: "#065f46",
+    lightBg: "#ECFDF5",
+    darkBg: "#065f4633",
   },
+
   error: {
-    icon: XCircle,
-    color: "#E24B4A",
-    lightBg: "#FCEBEB",
-    darkBg: "#501313",
+    iconName: "close-circle",
+    color: "#EF4444",
+    lightBg: "#FEF2F2",
+    darkBg: "#ef444425",
   },
+
   warning: {
-    icon: AlertTriangle,
-    color: "#BA7517",
-    lightBg: "#FAEEDA",
-    darkBg: "#412402",
+    iconName: "alert-triangle",
+    color: "#D97706",
+    lightBg: "#FFFBEB",
+    darkBg: "#451A03",
   },
+
   info: {
-    icon: Info,
-    color: "#378ADD",
-    lightBg: "#E6F1FB",
-    darkBg: "#042C53",
+    iconName: "information-circle",
+    color: "#065F46",
+    lightBg: "#ECFDF5",
+    darkBg: "#022C22",
   },
 };
 
@@ -51,13 +41,13 @@ interface ToastProps {
 const Toast = ({ toast, onDismiss }: ToastProps) => {
   const colorScheme = useColorScheme();
   const isDark = colorScheme === "dark";
+
   const translateY = useRef(new Animated.Value(40)).current;
   const opacity = useRef(new Animated.Value(0)).current;
-  const progressWidth = useRef(new Animated.Value(100)).current;
+
   const duration = toast.duration ?? 4000;
 
   const cfg = TOAST_CONFIG[toast.type];
-  const Icon = cfg.icon;
 
   useEffect(() => {
     Animated.parallel([
@@ -67,6 +57,7 @@ const Toast = ({ toast, onDismiss }: ToastProps) => {
         stiffness: 200,
         useNativeDriver: true,
       }),
+
       Animated.timing(opacity, {
         toValue: 1,
         duration: 200,
@@ -74,13 +65,10 @@ const Toast = ({ toast, onDismiss }: ToastProps) => {
       }),
     ]).start();
 
-    Animated.timing(progressWidth, {
-      toValue: 0,
-      duration,
-      useNativeDriver: false,
-    }).start();
+    const timer = setTimeout(() => {
+      dismiss();
+    }, duration);
 
-    const timer = setTimeout(() => dismiss(), duration);
     return () => clearTimeout(timer);
   }, []);
 
@@ -91,6 +79,7 @@ const Toast = ({ toast, onDismiss }: ToastProps) => {
         duration: 180,
         useNativeDriver: true,
       }),
+
       Animated.timing(opacity, {
         toValue: 0,
         duration: 180,
@@ -100,65 +89,27 @@ const Toast = ({ toast, onDismiss }: ToastProps) => {
   };
 
   return (
-    <Animated.View
-      style={[
-        styles.toast,
-        {
-          opacity,
-          transform: [{ translateY }],
-          backgroundColor: "#131619",
-          borderColor: "#6b7280",
-        },
-      ]}
-    >
-      <View
-        style={[
-          styles.iconWrap,
-          { backgroundColor: isDark ? cfg.darkBg : cfg.lightBg },
-        ]}
-      >
-        <Icon size={16} color={cfg.color} strokeWidth={1.75} />
-      </View>
-      <View style={styles.body}>
-        <Text
-          style={[styles.title, { color: isDark ? "#ffffff" : "#0f0f0f" }]}
-          numberOfLines={1}
-        >
-          {toast.title}
-        </Text>
-        {toast.description ? (
-          <Text
-            style={[
-              styles.desc,
-              { color: isDark ? "rgba(255,255,255,0.5)" : "rgba(0,0,0,0.45)" },
-            ]}
-            numberOfLines={2}
-          >
-            {toast.description}
-          </Text>
-        ) : null}
-      </View>
-      <TouchableOpacity onPress={dismiss} hitSlop={8}>
-        <X
-          size={14}
-          color={isDark ? "rgba(255,255,255,0.35)" : "rgba(0,0,0,0.3)"}
-          strokeWidth={2}
-        />
-      </TouchableOpacity>
+    //     <View className="flex-row items-center gap-2 bg-brand/20 border-l-4 border-brand p-3 rounded">
+    //   <Ionicons name="information-circle" size={16} color="#6b7280" />
+    //   <Text className="text-primary-foregroundMuted font-PoppinsMedium text-xs">
+    //     Usernames can only be changed once every 30 days.
+    //   </Text>
+    // </View>
 
-      {/* Progress bar */}
-      <Animated.View
-        style={[
-          styles.progress,
-          {
-            backgroundColor: cfg.color,
-            width: progressWidth.interpolate({
-              inputRange: [0, 100],
-              outputRange: ["0%", "100%"],
-            }),
-          },
-        ]}
-      />
+    <Animated.View
+      className="flex-row items-center gap-2 p-4 rounded w-full"
+      style={{
+        backgroundColor: isDark ? cfg.darkBg : cfg.lightBg,
+        borderLeftColor: cfg.color,
+        borderLeftWidth: 4,
+        opacity,
+        transform: [{ translateY }],
+      }}
+    >
+      <Ionicons name={cfg.iconName as any} size={16} color={cfg.color} />
+      <Text className="text-primary-foregroundMuted font-PoppinsMedium text-xs">
+        {toast.message}
+      </Text>
     </Animated.View>
   );
 };
@@ -173,8 +124,8 @@ export const ToastContainer = ({ toasts, onDismiss }: ToastContainerProps) => {
 
   return (
     <View style={styles.container} pointerEvents="box-none">
-      {toasts.map((t) => (
-        <Toast key={t.id} toast={t} onDismiss={onDismiss} />
+      {toasts.map((toast) => (
+        <Toast key={toast.id} toast={toast} onDismiss={onDismiss} />
       ))}
     </View>
   );
@@ -187,51 +138,54 @@ const styles = StyleSheet.create({
     left: 16,
     right: 16,
     alignItems: "center",
-    gap: 8,
+    gap: 10,
     zIndex: 9999,
   },
+
   toast: {
     width: "100%",
     maxWidth: 380,
+
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-start",
+
     gap: 10,
-    borderRadius: 4,
-    borderWidth: 0,
+
+    borderRadius: 12,
+    borderLeftWidth: 4,
+
     paddingVertical: 12,
     paddingHorizontal: 14,
+
     overflow: "hidden",
+
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.1,
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+
+    shadowOpacity: 0.08,
     shadowRadius: 8,
-    elevation: 8,
+
+    elevation: 3,
   },
-  iconWrap: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    alignItems: "center",
-    justifyContent: "center",
-    flexShrink: 0,
+
+  body: {
+    flex: 1,
+    minWidth: 0,
   },
-  body: { flex: 1, minWidth: 0 },
+
   title: {
     fontSize: 13,
     fontFamily: "Poppins-SemiBold",
     lineHeight: 18,
   },
+
   desc: {
     fontSize: 12,
     fontFamily: "Poppins-Regular",
     marginTop: 2,
     lineHeight: 17,
-  },
-  progress: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    height: 2,
-    borderRadius: 0,
   },
 });
