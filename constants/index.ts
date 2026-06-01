@@ -29,6 +29,8 @@ import profile from "@/assets/images/profile.jpeg";
 import promo1 from "@/assets/images/promotionals/promo-1.png";
 import promo2 from "@/assets/images/promotionals/promo-2.png";
 import promo3 from "@/assets/images/promotionals/promo-3.png";
+import utill from "@/assets/images/utill.png";
+import utill2 from "@/assets/images/utill2.png";
 
 export const images = {
   logo,
@@ -50,6 +52,8 @@ export const images = {
   promo1,
   promo2,
   promo3,
+  utill,
+  utill2,
 };
 
 export const icons = {

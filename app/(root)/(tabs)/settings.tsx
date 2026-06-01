@@ -62,7 +62,11 @@ const ProfileScreen = () => {
             );
           })}
         </View>
-        <CustomButton label="Logout" containerClassName="mt-10" />
+        <CustomButton
+          label="Logout"
+          onPress={handleLogout}
+          containerClassName="mt-10"
+        />
       </ScrollView>
     </SafeAreaView>
   );

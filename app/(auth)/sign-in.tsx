@@ -3,7 +3,7 @@ import CustomInput from "@/components/CustomInput";
 import { Separator } from "@/components/ui/separator";
 import { images } from "@/constants";
 import { ToastContext } from "@/constants/toast/ToastContext";
-import { googleOAuth } from "@/lib/auth";
+import { googleOAuth, markSessionActive, stampLastActive } from "@/lib/auth";
 import { useUserStore } from "@/store/user-store";
 import { useSignIn, useSSO } from "@clerk/expo";
 import { router } from "expo-router";
@@ -45,8 +45,7 @@ const SignUp = () => {
     if (error) {
       showToast({
         type: "error",
-        title: "Sign-in failed",
-        description: error.message,
+        message: "Sign-in failed",
       });
       setIsLoading(false);
       return;
@@ -54,15 +53,17 @@ const SignUp = () => {
 
     if (signIn.status === "complete") {
       await signIn.finalize({
-        navigate: ({ session }) => {
+        navigate: async ({ session }) => {
           if (session?.currentTask) {
             showToast({
               type: "error",
-              title: "Sign-in failed",
-              description: "Please complete the verification process.",
+              message: "Sign-in failed",
             });
             return;
           }
+
+          markSessionActive();
+          await stampLastActive();
 
           setIsLoading(false);
           router.replace("/(root)/(tabs)");

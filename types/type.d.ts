@@ -23,6 +23,12 @@ declare interface User {
     showBalance: boolean;
     darkMode: boolean | null;
   };
+  $updatedAt: string;
+  login_preference: "remember" | "always" | "timeout";
+  pref_airtime?: string;
+  pref_data?: string;
+  pref_tv?: string;
+  pref_electricity?: string;
 }
 
 export interface UserStore {

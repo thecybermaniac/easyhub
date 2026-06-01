@@ -240,7 +240,7 @@ const SignUp = () => {
   }
 
   return (
-    <SafeAreaView className="bg-background dark:bg-background-brandDark h-full">
+    <SafeAreaView className="bg-background dark:bg-background-dark h-full">
       <ScrollView keyboardShouldPersistTaps="handled">
         <View className="py-6 px-5 w-full">
           <View className="flex flex-row items-center justify-between">

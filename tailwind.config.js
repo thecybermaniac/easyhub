@@ -28,17 +28,17 @@ module.exports = {
         input: 'hsl(var(--input))',
         ring: 'hsl(var(--ring))',
         background: {
-          DEFAULT: '#dcdadaa8',
-          dark: "#131619",
-          brand: '#F9EFE5',
-          brandDark: "#0D0F10"
+          DEFAULT: '#FFFFF0D',
+          dark: '#0D0F10',
+          "dark-100": "#131619",
         },
         foreground: '#0B0A0A',
         foregroundMuted: '#595F67',
-        primary: {
+        foreground: {
           DEFAULT: '#000000',
-          foreground: '#F8F8F8',
-          foregroundMuted: '#6b7280',
+          dark: '#F8F8F8',
+          muted: '#595F67',
+          "muted-dark": '#6b7280',
         },
         brand: {
           DEFAULT: '#065f46',

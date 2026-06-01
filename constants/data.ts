@@ -143,7 +143,7 @@ export const settingsCategories = [
     icon: Network,
   },
   {
-    id: "account",
+    id: "security",
     title: "account Security",
     description: "Manage your password and secure your account",
     icon: Lock,

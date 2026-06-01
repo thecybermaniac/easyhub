@@ -1,4 +1,5 @@
 import { Divider } from "@/app/(root)/services/summary";
+import { cn } from "@/lib/utils";
 import { useUserStore } from "@/store/user-store";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
@@ -79,7 +80,12 @@ const PersonalSettings = () => {
                     {editable && <Edit size={14} color="#6b7280" />}
                   </View>
 
-                  <Text className="capitalize font-PoppinsMedium text-[13px] text-foreground dark:text-primary-foreground">
+                  <Text
+                    className={cn(
+                      "font-PoppinsMedium text-[13px] text-foreground dark:text-primary-foreground",
+                      id !== "email" && "capitalize",
+                    )}
+                  >
                     {value}
                   </Text>
                 </View>

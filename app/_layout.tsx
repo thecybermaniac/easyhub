@@ -6,6 +6,7 @@ import * as SplashScreen from "expo-splash-screen";
 import "react-native-reanimated";
 import "../global.css";
 
+import InitialAuthCheck from "@/constants/initial-auth-check";
 import { ToastProvider } from "@/constants/toast/ToastContext";
 import { tokenCache } from "@/lib/auth";
 import { useUserStore } from "@/store/user-store";
@@ -70,6 +71,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ToastProvider>
         <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache}>
+          <InitialAuthCheck />
           <Stack
             screenOptions={{
               contentStyle: {

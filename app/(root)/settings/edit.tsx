@@ -1,17 +1,25 @@
 import PersonalEdit from "@/components/settings/personal/PersonalEdit";
+import { useUserStore } from "@/store/user-store";
 import { useLocalSearchParams } from "expo-router";
 import React from "react";
 import { Text } from "react-native";
 
 const SettingsEdit = () => {
   const { id, field } = useLocalSearchParams();
+  const { user } = useUserStore();
 
   switch (id) {
     case "personal":
       return (
         <PersonalEdit
           field={field as "username" | "email" | "phone"}
-          initialValue=""
+          initialValue={
+            field === "username"
+              ? user?.name
+              : field === "email"
+                ? user?.email
+                : user?.phone
+          }
           onSave={(value) => {}}
           onVerify={(code) => {}}
           onResend={() => {}}

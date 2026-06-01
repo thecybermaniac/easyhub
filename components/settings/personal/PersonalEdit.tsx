@@ -9,14 +9,12 @@ import { router } from "expo-router";
 import { ArrowLeft, Mail, UserCircle } from "lucide-react-native";
 import React, { useContext, useEffect, useRef, useState } from "react";
 import {
-    ActivityIndicator,
-    Animated,
-    Keyboard,
-    ScrollView,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  Animated,
+  Keyboard,
+  ScrollView,
+  Text,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -55,125 +53,18 @@ const FIELD_CONFIG = {
   },
 };
 
-// ─── Code Input ───────────────────────────────────────────────────────────────
+const EMAIL_CHANGE_COOLDOWN_DAYS = 30;
+const EMAIL_LAST_CHANGED_KEY = "$updatedAt";
 
-interface CodeInputProps {
-  value: string;
-  onChange: (val: string) => void;
-  length?: number;
-}
-
-const CodeInput: React.FC<CodeInputProps> = ({
-  value,
-  onChange,
-  length = 6,
-}) => {
-  const inputRef = useRef<TextInput>(null);
-  const digits = value.split("").slice(0, length);
-
-  return (
-    <TouchableOpacity
-      activeOpacity={1}
-      onPress={() => inputRef.current?.focus()}
-      className="flex-row justify-between gap-2 mb-6"
-    >
-      {/* Hidden real input */}
-      <TextInput
-        ref={inputRef}
-        value={value}
-        onChangeText={(t) => onChange(t.replace(/\D/g, "").slice(0, length))}
-        keyboardType="number-pad"
-        maxLength={length}
-        className="absolute opacity-0 w-0 h-0"
-        autoFocus
-      />
-
-      {Array.from({ length }).map((_, i) => {
-        const filled = i < digits.length;
-        const active = i === digits.length;
-        return (
-          <View
-            key={i}
-            className={[
-              "flex-1 aspect-square max-w-[48px] border-2 rounded-xl items-center justify-center",
-              filled
-                ? "border-gray-900 bg-gray-100"
-                : active
-                  ? "border-gray-900 bg-white"
-                  : "border-gray-200 bg-gray-50",
-            ].join(" ")}
-          >
-            <Text className="text-xl font-bold text-gray-900">
-              {digits[i] ?? ""}
-            </Text>
-            {active && (
-              <View className="absolute w-px h-5 bg-gray-900 opacity-80" />
-            )}
-          </View>
-        );
-      })}
-    </TouchableOpacity>
-  );
+// Returns how many days remain in the cooldown, or 0 if the user can change now
+const getDaysRemaining = (lastChangedAt: string | null | undefined): number => {
+  if (!lastChangedAt) return 0;
+  const last = new Date(lastChangedAt).getTime();
+  const now = Date.now();
+  const daysPassed = (now - last) / (1000 * 60 * 60 * 24);
+  const remaining = EMAIL_CHANGE_COOLDOWN_DAYS - daysPassed;
+  return remaining > 0 ? Math.ceil(remaining) : 0;
 };
-
-// ─── Shared sub-components ────────────────────────────────────────────────────
-
-const FieldInput: React.FC<{
-  value: string;
-  onChange: (t: string) => void;
-  placeholder: string;
-  keyboardType: (typeof FIELD_CONFIG)[Field]["keyboardType"];
-  autoCapitalize: "none" | "sentences" | "words" | "characters";
-  hasError: boolean;
-  autoFocus?: boolean;
-}> = ({
-  value,
-  onChange,
-  placeholder,
-  keyboardType,
-  autoCapitalize,
-  hasError,
-  autoFocus,
-}) => (
-  <TextInput
-    className={[
-      "border-2 rounded-xl px-4 py-3.5 text-base text-gray-900 mb-2",
-      hasError ? "border-red-400 bg-red-50" : "border-gray-200 bg-gray-50",
-    ].join(" ")}
-    value={value}
-    onChangeText={onChange}
-    placeholder={placeholder}
-    placeholderTextColor="#9CA3AF"
-    keyboardType={keyboardType}
-    autoCapitalize={autoCapitalize}
-    autoFocus={autoFocus}
-  />
-);
-
-const PrimaryButton: React.FC<{
-  label: string;
-  onPress: () => void;
-  loading: boolean;
-  disabled?: boolean;
-}> = ({ label, onPress, loading, disabled }) => (
-  <TouchableOpacity
-    className={[
-      "bg-gray-900 rounded-xl py-4 items-center justify-center min-h-[52px]",
-      disabled || loading ? "opacity-40" : "opacity-100",
-    ].join(" ")}
-    onPress={onPress}
-    disabled={disabled || loading}
-    activeOpacity={0.85}
-  >
-    {loading ? (
-      <ActivityIndicator color="#fff" size="small" />
-    ) : (
-      <Text className="text-white text-base font-bold tracking-wide">
-        {label}
-      </Text>
-    )}
-  </TouchableOpacity>
-);
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 
@@ -185,14 +76,13 @@ const PersonalEdit: React.FC<PersonalEditProps> = ({
   onResend,
 }) => {
   const { user } = useUser();
-  const { setUser } = useUserStore();
+  const { setUser, user: storeUser } = useUserStore();
   const { showToast } = useContext(ToastContext);
   const [stage, setStage] = useState<Stage>("input");
   const [value, setValue] = useState(initialValue);
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [countdown, setCountdown] = useState(0);
-  const [success, setSuccess] = useState(false);
   const [hasInvalidUsername, setHasInvalidUsername] = useState(false);
   const [hasInvalidEmail, setHasInvalidEmail] = useState(false);
   const [hasInvalidPhone, setHasInvalidPhone] = useState(false);
@@ -201,14 +91,23 @@ const PersonalEdit: React.FC<PersonalEditProps> = ({
   const slideAnim = useRef(new Animated.Value(0)).current;
 
   const config = FIELD_CONFIG[field];
-  const isVerifiable = field === "email" || field === "phone";
 
+  // ── Cooldown check (email only) ──────────────────────────────────────────────
+  // Pull the last-changed timestamp from the store user object
+  const daysRemaining =
+    field === "email"
+      ? getDaysRemaining((storeUser as any)?.[EMAIL_LAST_CHANGED_KEY])
+      : 0;
+  const isOnCooldown = daysRemaining > 0;
+
+  // ── Countdown timer (OTP resend) ─────────────────────────────────────────────
   useEffect(() => {
     if (countdown <= 0) return;
     const t = setTimeout(() => setCountdown((c) => c - 1), 1000);
     return () => clearTimeout(t);
   }, [countdown]);
 
+  // ── Stage transition animation ───────────────────────────────────────────────
   const animateTransition = (callback: () => void) => {
     Animated.timing(fadeAnim, {
       toValue: 0,
@@ -232,33 +131,30 @@ const PersonalEdit: React.FC<PersonalEditProps> = ({
     });
   };
 
+  // ── Field change + validation ────────────────────────────────────────────────
   const handleChange = (text: string) => {
     setValue(text);
     setHasInvalidUsername(false);
     setHasInvalidEmail(false);
     setHasInvalidPhone(false);
 
-    const isInvalidUsername = !/^[A-Za-z\s]{2,200}$/.test(text.trim());
-    const isInvalidEmail = !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text.trim());
-    const isInvalidPhone = !/^\+?[1-9]\d{1,14}$/.test(text.trim());
+    if (field === "username") {
+      const invalid = !/^[A-Za-z\s]{2,200}$/.test(text.trim());
+      setHasInvalidUsername(invalid);
+    }
 
-    if (isInvalidUsername) {
-      setHasInvalidUsername(true);
-      setLoading(false);
-      return;
+    if (field === "email") {
+      const invalid = !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text.trim());
+      setHasInvalidEmail(invalid);
     }
-    if (isInvalidEmail) {
-      setHasInvalidEmail(true);
-      setLoading(false);
-      return;
-    }
-    if (isInvalidPhone) {
-      setHasInvalidPhone(true);
-      setLoading(false);
-      return;
+
+    if (field === "phone") {
+      const invalid = !/^\+?[1-9]\d{1,14}$/.test(text.trim());
+      setHasInvalidPhone(invalid);
     }
   };
 
+  // ── Username save ────────────────────────────────────────────────────────────
   const handleSubmit = async () => {
     Keyboard.dismiss();
     setLoading(true);
@@ -279,6 +175,7 @@ const PersonalEdit: React.FC<PersonalEditProps> = ({
       setUser((prev) =>
         prev ? { ...prev, name: `${firstName} ${lastName}` } : prev,
       );
+
       showToast({
         type: "success",
         message: "Account name updated successfully!",
@@ -292,43 +189,158 @@ const PersonalEdit: React.FC<PersonalEditProps> = ({
             ? err.message
             : "An error occurred. Please try again.",
       });
-      return;
     } finally {
       setLoading(false);
     }
   };
 
+  // ── Email: send code ─────────────────────────────────────────────────────────
   const handleContinue = async () => {
+    Keyboard.dismiss();
     setLoading(true);
+
+    if (field === "email") {
+      // Guard: enforce cooldown before even hitting Clerk
+      if (isOnCooldown) {
+        showToast({
+          type: "error",
+          message: `You can only change your email once every ${EMAIL_CHANGE_COOLDOWN_DAYS} days. ${daysRemaining} day${daysRemaining === 1 ? "" : "s"} remaining.`,
+        });
+        setLoading(false);
+        return;
+      }
+
+      try {
+        const emailAddress = await user?.createEmailAddress({
+          email: value.trim(),
+        });
+
+        await emailAddress?.prepareVerification({ strategy: "email_code" });
+
+        animateTransition(() => setStage("verify"));
+        setCountdown(30);
+      } catch (err) {
+        showToast({
+          type: "error",
+          message:
+            err instanceof Error
+              ? err.message
+              : "Failed to send verification code. Please try again.",
+        });
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+
+    // Phone: placeholder flow
     await new Promise((r) => setTimeout(r, 800));
     setLoading(false);
-    if (isVerifiable) {
-      animateTransition(() => setStage("verify"));
-      setCountdown(30);
-    } else {
-      onSave?.(value);
-    }
+    animateTransition(() => setStage("verify"));
+    setCountdown(30);
   };
 
+  // ── Email: verify OTP ────────────────────────────────────────────────────────
   const handleVerify = async () => {
+    Keyboard.dismiss();
     setLoading(true);
+
+    if (field === "email") {
+      try {
+        await user?.reload();
+
+        const pendingEmail = user?.emailAddresses.find(
+          (e) => e.emailAddress === value.trim(),
+        );
+
+        if (!pendingEmail) {
+          showToast({
+            type: "error",
+            message: "Email address not found. Please go back and try again.",
+          });
+          return;
+        }
+
+        const result = await pendingEmail.attemptVerification({ code });
+
+        if (result.verification?.status === "verified") {
+          await user?.update({ primaryEmailAddressId: result.id });
+
+          // Stamp the current timestamp so cooldown can be enforced next time
+          const now = new Date().toISOString();
+
+          await db.updateRow({
+            databaseId: appwriteConfig.dbId,
+            tableId: "users",
+            rowId: user?.id ?? "",
+            data: {
+              email: value.trim(),
+              [EMAIL_LAST_CHANGED_KEY]: now,
+            },
+          });
+
+          setUser((prev) =>
+            prev
+              ? { ...prev, email: value.trim(), [EMAIL_LAST_CHANGED_KEY]: now }
+              : prev,
+          );
+
+          showToast({
+            type: "success",
+            message: "Email updated successfully!",
+          });
+          router.push("/(root)/(tabs)");
+        }
+      } catch (err) {
+        showToast({
+          type: "error",
+          message:
+            err instanceof Error
+              ? err.message
+              : "Verification failed. Please check your code and try again.",
+        });
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+
+    // Phone: placeholder flow
     await new Promise((r) => setTimeout(r, 800));
     setLoading(false);
     onVerify?.(code);
   };
 
-  const handleResend = () => {
+  // ── Resend OTP ───────────────────────────────────────────────────────────────
+  const handleResend = async () => {
+    if (field === "email") {
+      try {
+        const pendingEmail = user?.emailAddresses.find(
+          (e) => e.emailAddress === value.trim(),
+        );
+        await pendingEmail?.prepareVerification({ strategy: "email_code" });
+        setCountdown(30);
+      } catch (err) {
+        showToast({
+          type: "error",
+          message: "Failed to resend code. Please try again.",
+        });
+      }
+      return;
+    }
+
     setCountdown(30);
     onResend?.();
   };
 
+  // ── Go back to input stage ───────────────────────────────────────────────────
   const handleBack = () => {
     setCode("");
     animateTransition(() => setStage("input"));
   };
 
   // ── Username (single stage) ──────────────────────────────────────────────────
-  if (field === "username" && !success) {
+  if (field === "username") {
     return (
       <SafeAreaView className="bg-background dark:bg-background-brandDark flex-1">
         <ScrollView className="h-full" keyboardShouldPersistTaps="handled">
@@ -344,6 +356,7 @@ const PersonalEdit: React.FC<PersonalEditProps> = ({
               </Text>
             </TouchableOpacity>
           </View>
+
           <View className="p-5 gap-4">
             <CustomInput
               label="Account Name"
@@ -363,7 +376,10 @@ const PersonalEdit: React.FC<PersonalEditProps> = ({
               onPress={handleSubmit}
               isLoading={loading}
               disabled={
-                value.trim().length < 3 || loading || !!hasInvalidUsername
+                value.trim().length < 2 ||
+                loading ||
+                !!hasInvalidUsername ||
+                value.trim() === initialValue.trim()
               }
               containerClassName="mt-10"
             />
@@ -381,7 +397,7 @@ const PersonalEdit: React.FC<PersonalEditProps> = ({
           <View className="flex flex-row justify-between items-center p-4 bg-white dark:bg-background-dark">
             <TouchableOpacity
               activeOpacity={0.8}
-              onPress={() => router.back()}
+              onPress={stage === "verify" ? handleBack : () => router.back()}
               className="flex flex-row gap-2"
             >
               <ArrowLeft color="white" size={20} />
@@ -390,7 +406,14 @@ const PersonalEdit: React.FC<PersonalEditProps> = ({
               </Text>
             </TouchableOpacity>
           </View>
-          <View className="p-5 gap-4">
+
+          <Animated.View
+            style={{
+              opacity: fadeAnim,
+              transform: [{ translateY: slideAnim }],
+            }}
+            className="p-5 gap-4"
+          >
             {stage === "input" ? (
               <>
                 <CustomInput
@@ -402,9 +425,24 @@ const PersonalEdit: React.FC<PersonalEditProps> = ({
                   icon={field === "email" ? Mail : UserCircle}
                 />
 
-                <Text className="text-xs text-primary-foregroundMuted font-PoppinsRegular mb-5 -mt-1">
+                <Text className="text-xs text-primary-foregroundMuted font-PoppinsRegular -mt-1">
                   {config.hint}
                 </Text>
+
+                {/* Cooldown notice */}
+                {field === "email" && isOnCooldown && (
+                  <View className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
+                    <Text className="text-xs text-amber-700 font-PoppinsMedium">
+                      Email changes are limited to once every{" "}
+                      {EMAIL_CHANGE_COOLDOWN_DAYS} days. You can change your
+                      email again in{" "}
+                      <Text className="font-PoppinsSemiBold">
+                        {daysRemaining} day{daysRemaining === 1 ? "" : "s"}
+                      </Text>
+                      .
+                    </Text>
+                  </View>
+                )}
 
                 <CustomButton
                   label={loading ? "Sending..." : "Send Code"}
@@ -413,10 +451,12 @@ const PersonalEdit: React.FC<PersonalEditProps> = ({
                   disabled={
                     value.trim().length < 3 ||
                     loading ||
-                    !!hasInvalidEmail ||
-                    !!hasInvalidPhone
+                    (field === "email" && !!hasInvalidEmail) ||
+                    (field === "phone" && !!hasInvalidPhone) ||
+                    value.trim() === initialValue.trim() ||
+                    (field === "email" && isOnCooldown)
                   }
-                  containerClassName="mt-10"
+                  containerClassName="mt-6"
                 />
               </>
             ) : (
@@ -425,10 +465,14 @@ const PersonalEdit: React.FC<PersonalEditProps> = ({
                   Verify your {field}
                 </Text>
                 <Text className="text-sm text-primary-foregroundMuted mb-6 font-PoppinsRegular">
-                  We sent a 6-digit code to your {field}. Enter it below to
-                  complete your update.
+                  We sent a 6-digit code to{" "}
+                  <Text className="font-PoppinsMedium text-primary-foreground">
+                    {value.trim()}
+                  </Text>
+                  . Enter it below to complete your update.
                 </Text>
-                <OTPInput onChange={(code) => setCode(code)} />
+
+                <OTPInput onChange={(otp) => setCode(otp)} />
 
                 <CustomButton
                   label={loading ? "Verifying..." : "Verify & Update"}
@@ -440,7 +484,7 @@ const PersonalEdit: React.FC<PersonalEditProps> = ({
 
                 <View className="flex-row justify-center items-center mt-4">
                   {countdown > 0 ? (
-                    <Text className="text-sm text-primary-foregroundMuted">
+                    <Text className="text-sm text-primary-foregroundMuted font-PoppinsRegular">
                       Resend in {countdown}s
                     </Text>
                   ) : (
@@ -459,7 +503,7 @@ const PersonalEdit: React.FC<PersonalEditProps> = ({
                 </View>
               </>
             )}
-          </View>
+          </Animated.View>
         </ScrollView>
       </SafeAreaView>
     );
