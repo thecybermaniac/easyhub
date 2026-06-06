@@ -10,7 +10,9 @@ const InitialAuthCheck = () => {
     const check = async () => {
       const should = await consumePendingSignOut();
       if (should) {
-        await signOut();
+        try {
+          await signOut();
+        } catch (_) {}
         router.replace("/(auth)/sign-in");
       }
     };

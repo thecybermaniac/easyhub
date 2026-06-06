@@ -5,21 +5,19 @@ import React, { useState } from "react";
 import {
   Text,
   TextInput,
+  TextInputProps,
   TouchableOpacity,
   useColorScheme,
   View,
 } from "react-native";
 import { Separator } from "./ui/separator";
 
-interface InputProps {
-  label: string;
+interface InputProps extends Omit<TextInputProps, "value" | "onChangeText"> {
+  label?: string;
   value: string;
   icon?: React.ComponentType<{ size?: number; color?: string }>;
-  placeholder?: string;
-  keyboardType?: React.ComponentProps<typeof TextInput>["keyboardType"];
-  secureTextEntry?: boolean;
-  maxLength?: number;
   amountField?: boolean;
+  optional?: boolean;
   carrierInfo?: CarrierInfo | null;
   onChangeText: (text: string) => void;
 }
@@ -34,6 +32,10 @@ const CustomInput = ({
   maxLength,
   amountField,
   onChangeText,
+  onFocus,
+  onBlur,
+  optional,
+  ...rest
 }: InputProps) => {
   const colorScheme = useColorScheme();
   const isDarkMode = colorScheme === "dark";
@@ -42,26 +44,27 @@ const CustomInput = ({
 
   return (
     <View>
-      <Text className="font-PoppinsMedium text-primary dark:text-white mb-1">
-        {label}
-      </Text>
+      <View className="flex-row items-center justify-between">
+        {label && (
+          <Text className="font-PoppinsMedium text-sm text-foreground-dark mb-1.5">
+            {label}
+          </Text>
+        )}
+        {optional && (
+          <Text className="font-PoppinsSemiBold text-xs text-foreground-muted-dark mb-1">
+            Optional
+          </Text>
+        )}
+      </View>
       <View
         className={cn(
-          "border flex flex-row justify-between items-center gap-1 px-3 py-1 rounded-[5px]",
-          focus
-            ? "border-brand"
-            : isDarkMode
-              ? "border-primary-foregroundMuted"
-              : "border-[#7575758e]",
+          "border flex flex-row justify-between items-center gap-1 px-3 py-1 rounded",
+          focus ? "border-brand" : "border-border",
         )}
       >
-        {/* Icon */}
         {Icon && !amountField && (
           <>
-            <Icon
-              size={22}
-              color={focus ? "#065f46" : isDarkMode ? "#6b7280" : "#595F67"}
-            />
+            <Icon size={22} color={focus ? "#065f46" : "#4b5563"} />
             <Separator orientation="vertical" className="h-6 mx-2" />
           </>
         )}
@@ -84,39 +87,32 @@ const CustomInput = ({
           </>
         )}
 
-        {/* {carrierInfo && (
-          <>
-            <View className="w-8 h-8 rounded-full">
-              <Image
-                source={getCarrierLogo(carrierInfo.carrier)}
-                resizeMode="cover"
-                className="w-full h-full rounded-full"
-              />
-            </View>
-            <Separator orientation="vertical" className="h-6 mx-2" />
-          </>
-        )} */}
-
         <View className="flex-1 relative">
-          {/* Placeholder */}
           {!value && placeholder && (
-            <Text className="dark:text-primary-foregroundMuted text-foregroundMuted text-base font-PoppinsMedium absolute top-3.5 left-1.5">
+            <Text className="text-foreground-muted-dark text-sm font-PoppinsMedium absolute top-3 left-1">
               {placeholder}
             </Text>
           )}
           <TextInput
             value={value}
             onChangeText={onChangeText}
-            className="h-12 rounded text-base font-PoppinsMedium pt-3 dark:text-primary-foreground text-primary"
-            onFocus={() => setFocus(true)}
-            onBlur={() => setFocus(false)}
+            className="h-10 rounded text-sm font-PoppinsMedium pt-3 text-foreground-dark"
+            onFocus={(e) => {
+              setFocus(true);
+              onFocus?.(e);
+            }}
+            onBlur={(e) => {
+              setFocus(false);
+              onBlur?.(e);
+            }}
             keyboardType={keyboardType}
             secureTextEntry={secureTextEntry && !showPassword}
             maxLength={maxLength}
+            {...rest}
           />
           {secureTextEntry && (
             <TouchableOpacity
-              className="absolute right-2 top-3"
+              className="absolute right-2 top-2.5"
               onPress={() => setShowPassword(!showPassword)}
             >
               {showPassword ? (

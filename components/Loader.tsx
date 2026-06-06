@@ -1,13 +1,11 @@
-import { images } from "@/constants";
 import React, { useEffect, useRef } from "react";
 import {
   Animated,
   Dimensions,
   Easing,
-  Image,
   StyleSheet,
   Text,
-  View,
+  View
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, {
@@ -742,13 +740,7 @@ const SplashLoader = () => {
             transform: [{ translateY: slideUp }],
             alignItems: "center",
           }}
-        >
-          <Image
-            source={images.logoDark}
-            style={styles.logo}
-            resizeMode="contain"
-          />
-        </Animated.View>
+        ></Animated.View>
 
         {/* Tagline */}
         <Animated.View

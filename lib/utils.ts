@@ -1,5 +1,6 @@
 import { services } from "@/constants/data";
 import { clsx, type ClassValue } from "clsx";
+import * as Crypto from "expo-crypto";
 import { Check, Hourglass, X } from "lucide-react-native";
 import { twMerge } from "tailwind-merge";
 
@@ -93,3 +94,42 @@ export const calculateDiscount = (
 
   return amt - discount;
 };
+
+export function generateRefCode(name: string): string {
+  const prefix = name
+    .trim()
+    .split(" ")[0]
+    .toUpperCase()
+    .replace(/[^A-Z]/g, "")
+    .slice(0, 6);
+
+  const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+  const suffix = Array.from(
+    { length: 4 },
+    () => chars[Math.floor(Math.random() * chars.length)],
+  ).join("");
+
+  return `${prefix}-${suffix}`; // e.g. "JAMES-X7K2"
+}
+
+export async function hashPin(pin: string): Promise<string> {
+  return await Crypto.digestStringAsync(
+    Crypto.CryptoDigestAlgorithm.SHA256,
+    pin,
+  );
+}
+
+export async function verifyPin(
+  inputPin: string,
+  storedHash: string,
+): Promise<boolean> {
+  const hash = await hashPin(inputPin);
+  return hash === storedHash;
+}
+
+export function maskEmail(email: string): string {
+  const [local, domain] = email.split("@");
+  const visible = local.slice(0, 6);
+  const masked = "*".repeat(local.length - 6);
+  return `${visible}${masked}@${domain}`;
+}

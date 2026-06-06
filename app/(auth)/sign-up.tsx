@@ -1,20 +1,22 @@
 import CustomButton from "@/components/CustomButton";
 import CustomInput from "@/components/CustomInput";
-import { Progress } from "@/components/ui/progress";
-import { Separator } from "@/components/ui/separator";
-import VerifyEmail from "@/components/VerifyEmailScreen";
-import { images } from "@/constants";
+import { OTPInput } from "@/components/OTPInput";
 import { ToastContext } from "@/constants/toast/ToastContext";
-import { appwriteConfig, db } from "@/lib/appwrite/config";
-import { googleOAuth } from "@/lib/auth";
-import { cn } from "@/lib/utils";
+import { fetchAPI } from "@/lib/fetch";
+import { generateRefCode, hashPin } from "@/lib/utils";
 import { useUserStore } from "@/store/user-store";
-import { useSignUp, useSSO } from "@clerk/expo";
+import { User } from "@/types/type";
+import { useSignUp } from "@clerk/expo";
 import { router } from "expo-router";
-import { LockIcon, MailIcon, UserIcon } from "lucide-react-native";
-import React, { useCallback, useContext, useState } from "react";
 import {
-  Image,
+  ChevronLeft,
+  Gift,
+  LockIcon,
+  MailIcon,
+  UserIcon,
+} from "lucide-react-native";
+import React, { useContext, useState } from "react";
+import {
   Keyboard,
   ScrollView,
   Text,
@@ -22,111 +24,36 @@ import {
   useColorScheme,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import Svg, { Circle } from "react-native-svg";
 
 const SignUp = () => {
   const { setUser } = useUserStore();
-  const { signUp } = useSignUp();
-  const { startSSOFlow } = useSSO();
+  const { signUp } = useSignUp(); // ← add setActive
   const colorScheme = useColorScheme();
   const isDarkMode = colorScheme === "dark";
   const { showToast } = useContext(ToastContext);
+
+  const [step, setStep] = useState(1); // ← start at 1, not 3
   const [formData, setFormData] = useState({
     name: "",
     email: "",
+    inviteCode: "",
     password: "",
   });
+  const [otp, setOtp] = useState("");
+  const [pin, setPin] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [verifying, setVerifying] = useState(false);
-  const [code, setCode] = useState("");
-  const [verification, setVerification] = useState(false);
 
-  function containsPersonalInfo(password: string, name: string, email: string) {
-    const lower = password.toLowerCase();
-    const nameParts = name
-      .toLowerCase()
-      .split(/\s+/)
-      .filter((p) => p.length > 2);
-    const emailUser = email.toLowerCase().split("@")[0];
-
-    return (
-      nameParts.some((part) => lower.includes(part)) ||
-      lower.includes(emailUser)
-    );
-  }
-
-  function getPasswordStrength(password: string, name: string, email: string) {
-    if (!password) return 0;
-
-    const hasLower = /[a-z]/.test(password);
-    const hasUpper = /[A-Z]/.test(password);
-    const hasNumbers = /[0-9]/.test(password);
-    const hasSpecial = /[^A-Za-z0-9]/.test(password);
-    const isLongEnough = password.length >= 8;
-    const hasPersonalInfo = containsPersonalInfo(password, name, email);
-
-    // Hard fails — always Very Weak
-    if (!isLongEnough || !hasLower || !hasUpper || hasPersonalInfo) return 0;
-
-    // Has upper + lower only
-    if (!hasNumbers && !hasSpecial) return 1; // Weak
-
-    // Has upper + lower + numbers OR special (not both)
-    if ((hasNumbers && !hasSpecial) || (!hasNumbers && hasSpecial)) return 2; // Good
-
-    // Has everything
-    if (hasNumbers && hasSpecial) return 3; // Strong
-
-    return 0;
-  }
-
-  const strengthConfig = [
-    {
-      label: "Very Weak",
-      width: 25,
-      color: "bg-red-500 dark:bg-red-700",
-      labelColor: "text-red-500 dark:text-red-700",
-    },
-    {
-      label: "Weak",
-      width: 50,
-      color: "bg-orange-500 dark:bg-orange-700",
-      labelColor: "text-orange-500 dark:text-orange-700",
-    },
-    {
-      label: "Good",
-      width: 75,
-      color: "bg-yellow-500 dark:bg-yellow-700",
-      labelColor: "text-yellow-500 dark:text-yellow-700",
-    },
-    {
-      label: "Strong",
-      width: 100,
-      color: "bg-brand-light dark:bg-brand",
-      labelColor: "text-brand-light dark:text-brand",
-    },
-  ];
-
-  const strength = getPasswordStrength(
-    formData.password,
-    formData.name,
-    formData.email,
-  );
-  const strengthData = strengthConfig[strength];
-
-  async function handleSubmit() {
-    Keyboard.dismiss();
+  // ── Step 1: collect name + email + optional invite code ──────────────────
+  async function handleStepOne() {
     const { name, email, password } = formData;
-
     if (!name || !email || !password) {
       showToast({
         type: "error",
-        title: "Invalid input",
-        description: "Please fill in all fields.",
+        message: "Please enter your name, email, and password.",
       });
       return;
     }
-
     setIsLoading(true);
 
     const { error } = await signUp.password({
@@ -137,8 +64,7 @@ const SignUp = () => {
     if (error) {
       showToast({
         type: "error",
-        title: "Sign-up failed",
-        description: error.message,
+        message: error.message,
         duration: 6000,
       });
       setIsLoading(false);
@@ -148,12 +74,32 @@ const SignUp = () => {
     await signUp.verifications.sendEmailCode();
 
     setIsLoading(false);
-    setVerification(true);
+    setStep(2);
   }
 
-  async function handleVerify() {
-    setVerifying(true);
-    await signUp.verifications.verifyEmailCode({ code });
+  // ── Step 2: verify OTP ───────────────────────────────────────────────────
+  async function handleStepTwo() {
+    if (otp.length < 6) {
+      showToast({ type: "error", message: "Please enter the 6-digit code." });
+      return;
+    }
+    setIsLoading(true);
+    try {
+      await signUp.verifications.verifyEmailCode({ code: otp });
+      setStep(3);
+    } catch (err: any) {
+      showToast({
+        type: "error",
+        message: err.errors?.[0]?.message ?? err.message,
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  // ── Step 3: set password and complete sign-up ────────────────────────────
+  async function handleStepThree() {
+    setIsLoading(true);
 
     if (signUp.status === "complete") {
       await signUp.finalize({
@@ -161,8 +107,7 @@ const SignUp = () => {
           if (session?.currentTask) {
             showToast({
               type: "error",
-              title: "Sign-in failed",
-              description: "Please complete the verification process.",
+              message: "Please complete the verification process.",
             });
             return;
           }
@@ -170,97 +115,136 @@ const SignUp = () => {
           try {
             const userSettings = {
               showBalance: true,
-              darkMode: isDarkMode,
             };
-            await db.createRow({
-              databaseId: appwriteConfig.dbId,
-              tableId: "users",
-              rowId: signUp.createdUserId || "",
-              data: {
+
+            const hashedPin = await hashPin(pin);
+
+            await fetchAPI("/api/db/createuser", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                id: signUp.createdUserId,
                 name: formData.name,
                 email: formData.email,
-                settings: JSON.stringify(userSettings),
-              },
+                transactionPin: hashedPin.toString(),
+                refCode: generateRefCode(formData.name),
+                invitedCode: formData.inviteCode || undefined,
+              }),
             });
 
-            const normalizedUserData = {
+            const normalizedUserData: User = {
               $id: signUp?.createdUserId || "",
               name: formData.name,
               email: formData.email,
               balance: "0.00",
               settings: userSettings,
+              invitedCode: formData.inviteCode || undefined,
+              refCode: generateRefCode(formData.name),
+              $updatedAt: new Date().toISOString(),
             };
 
             setUser(normalizedUserData);
           } catch (error: any) {
             showToast({
               type: "error",
-              title: "Error creating user data",
-              description: error.message,
+              message: error.message,
             });
+            return;
+          } finally {
+            setIsLoading(false);
           }
-
           router.replace("/(root)/(tabs)");
         },
       });
-    } else {
-      showToast({
-        type: "error",
-        title: "Verification failed",
-        description: "Invalid verification code. Please try again.",
-        duration: 6000,
-      });
-      setVerifying(false);
     }
   }
 
-  const handleGoogleSignIn = useCallback(async () => {
-    try {
-      const result = await googleOAuth(startSSOFlow, isDarkMode, setUser);
-
-      if (result.code === "session_exists" || result.code === "success") {
-        router.push("/(root)/(tabs)");
-      }
-    } catch (error) {
-      console.log(error);
+  // ── Back navigation ──────────────────────────────────────────────────────
+  function handleBack() {
+    if (step === 1) {
+      router.back();
+    } else {
+      setStep((s) => s - 1);
     }
-  }, []);
-
-  if (verification) {
-    return (
-      <VerifyEmail
-        handleVerify={handleVerify}
-        email={formData.email}
-        code={code}
-        setCode={setCode}
-        loading={verifying}
-        goBack={() => setVerification(false)}
-      />
-    );
   }
 
   return (
-    <SafeAreaView className="bg-background dark:bg-background-dark h-full">
-      <ScrollView keyboardShouldPersistTaps="handled">
-        <View className="py-6 px-5 w-full">
-          <View className="flex flex-row items-center justify-between">
-            <View>
-              <Text className="text-3xl font-IBMPlexSansSemiBold dark:text-primary-foreground">
-                Sign Up
-              </Text>
-              <Text className="text-base font-PoppinsRegular text-foregroundMuted dark:text-primary-foreground/50 mt-1">
-                Get started with EasyHub
-              </Text>
-            </View>
-            <Image source={images.logoMiniDarkGreen} className="w-10 h-10" />
-          </View>
+    <View className="bg-background-dark h-full">
+      {/* Header */}
+      <View className="bg-brand h-24 overflow-hidden">
+        {/* Back button */}
+        <TouchableOpacity
+          onPress={handleBack}
+          className="absolute top-10 left-4 z-10 p-2 bg-gray-600/50 border border-gray-500 rounded-full"
+        >
+          <ChevronLeft color="white" size={20} />
+        </TouchableOpacity>
 
-          <View className="mt-6">
-            <View className="flex flex-col gap-3">
+        <Svg
+          style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+          width="100%"
+          height="100%"
+          viewBox="0 0 400 208"
+          preserveAspectRatio="xMidYMid slice"
+        >
+          <Circle cx="320" cy="-20" r="160" fill="rgba(255,255,255,0.05)" />
+          <Circle cx="-40" cy="200" r="120" fill="rgba(255,255,255,0.05)" />
+          <Circle cx="200" cy="180" r="60" fill="rgba(255,255,255,0.04)" />
+          <Circle
+            cx="350"
+            cy="208"
+            r="100"
+            fill="none"
+            stroke="rgba(255,255,255,0.08)"
+            strokeWidth="1"
+          />
+          <Circle
+            cx="350"
+            cy="208"
+            r="140"
+            fill="none"
+            stroke="rgba(255,255,255,0.06)"
+            strokeWidth="1"
+          />
+          <Circle
+            cx="0"
+            cy="0"
+            r="80"
+            fill="none"
+            stroke="rgba(255,255,255,0.06)"
+            strokeWidth="1"
+          />
+        </Svg>
+      </View>
+
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ paddingBottom: 40, flexGrow: 1 }}
+      >
+        <View className="px-5 mt-8">
+          {/* ── Step 1 ── */}
+          {step === 1 && (
+            <View className="flex flex-col gap-4">
+              <View className="pb-5">
+                <Text className="text-white text-2xl font-PoppinsSemiBold">
+                  Sign Up
+                </Text>
+                <Text className="text-foreground-muted-dark text-sm font-PoppinsRegular mt-1">
+                  Already have an account?{" "}
+                  <Text
+                    onPress={() => router.push("/(auth)/sign-in")}
+                    className="text-brand underline font-PoppinsMedium"
+                  >
+                    Log In
+                  </Text>
+                </Text>
+              </View>
               <CustomInput
                 label="Full Name"
                 value={formData.name}
-                placeholder="John Doe"
+                placeholder="Enter your full name"
                 icon={UserIcon}
                 onChangeText={(text) =>
                   setFormData({ ...formData, name: text })
@@ -269,11 +253,23 @@ const SignUp = () => {
               <CustomInput
                 label="Email"
                 value={formData.email}
-                placeholder="john.doe@example.com"
+                placeholder="Enter your email address"
                 icon={MailIcon}
                 keyboardType="email-address"
+                autoCapitalize="none"
                 onChangeText={(text) =>
                   setFormData({ ...formData, email: text })
+                }
+              />
+              <CustomInput
+                label="Invitation Code"
+                value={formData.inviteCode}
+                placeholder="Enter invitation code"
+                icon={Gift}
+                autoCapitalize="characters"
+                optional
+                onChangeText={(text) =>
+                  setFormData({ ...formData, inviteCode: text })
                 }
               />
               <CustomInput
@@ -286,88 +282,71 @@ const SignUp = () => {
                   setFormData({ ...formData, password: text })
                 }
               />
-              {formData.password.length > 0 ? (
-                <View className="">
-                  <Progress
-                    indicatorClassName={cn(strengthData.color)}
-                    value={strengthData?.width}
-                  />
-                  <Text
-                    className={cn(
-                      "mt-1 font-PoppinsMedium text-sm",
-                      strengthData.labelColor,
-                    )}
-                  >
-                    {strengthData?.label}
-                  </Text>
-                </View>
-              ) : (
-                <View className="">
-                  <Text className="text-xs font-PoppinsRegular text-foreground dark:text-primary-foreground">
-                    At least 8 characters with uppercase, lowercase, a number,
-                    and a special character. Cannot contain your name or email.
-                  </Text>
-                </View>
-              )}
               <CustomButton
-                disabled={
-                  !formData.name ||
-                  !formData.email ||
-                  !formData.password ||
-                  isLoading ||
-                  strength < 2
-                }
-                onPress={handleSubmit}
-                label={isLoading ? "Creating Account..." : "Create Account"}
+                disabled={!formData.name || !formData.email || isLoading}
+                onPress={() => {
+                  Keyboard.dismiss();
+                  handleStepOne();
+                }}
+                label={isLoading ? "Sending code..." : "Continue"}
                 containerClassName="mt-2 bg-[#065f46] rounded"
                 textClassName="text-white"
               />
             </View>
-            {/* Oauth separator */}
-            <View className="flex flex-row mt-6 items-center gap-2 justify-center">
-              <Separator className="w-32" />
-              <Text className="dark:text-white text-primary font-PoppinsMedium">
-                OR
-              </Text>
-              <Separator className="w-32" />
+          )}
+
+          {/* ── Step 2 ── */}
+          {step === 2 && (
+            <View className="flex flex-col gap-6">
+              <View className="pb-5">
+                <Text className="text-white text-2xl font-PoppinsSemiBold">
+                  Verify Your Email
+                </Text>
+                <Text className="text-foreground-muted-dark text-sm font-PoppinsMedium mt-1">
+                  Enter the 6-digit code sent to your email address to verify
+                  ownership.
+                </Text>
+              </View>
+              <OTPInput onChange={(code) => setOtp(code)} />
+              <CustomButton
+                disabled={otp.length < 6 || isLoading}
+                onPress={handleStepTwo}
+                label={isLoading ? "Verifying..." : "Verify Email"}
+                containerClassName="w-full bg-[#065f46] rounded"
+                textClassName="text-white"
+              />
             </View>
+          )}
 
-            <CustomButton
-              label="Continue with Google"
-              icon="google"
-              onPress={handleGoogleSignIn}
-              containerClassName="mt-6 rounded bg-white dark:bg-background-dark"
-              textClassName="dark:text-primary-foreground text-primary"
-            />
-
-            <Text className="font-PoppinsRegular text-foregroundMuted dark:text-primary-foreground/50 mt-4 text-center leading-5">
-              By continuing, you accept and agree to to adhere to our{" "}
-              <Text
-                onPress={() => console.log("Terms of Service pressed")}
-                className="text-primary dark:text-primary-foreground underline"
-              >
-                Terms of Service
-              </Text>{" "}
-              and{" "}
-              <Text
-                onPress={() => console.log("Privacy Policy pressed")}
-                className="text-primary dark:text-primary-foreground underline"
-              >
-                Privacy Policy
-              </Text>
-            </Text>
-            <TouchableOpacity activeOpacity={0.7} className="mx-auto">
-              <Text
-                onPress={() => router.push("/(auth)/sign-in")}
-                className="text-primary dark:text-primary-foreground font-PoppinsMedium underline mt-16 text-center text-base"
-              >
-                Login Instead
-              </Text>
-            </TouchableOpacity>
-          </View>
+          {/* ── Step 3 ── */}
+          {step === 3 && (
+            <View className="flex flex-col gap-6">
+              <View className="pb-5">
+                <Text className="text-white text-2xl font-PoppinsSemiBold">
+                  Set Your PIN
+                </Text>
+                <Text className="text-foreground-muted-dark text-sm font-PoppinsMedium mt-1">
+                  Create a 6-digit PIN to secure your account. This will be used
+                  for quick access and transactions.
+                </Text>
+              </View>
+              <OTPInput
+                length={4}
+                onChange={(code) => setPin(code)}
+                secureTextEntry
+              />
+              <CustomButton
+                disabled={!pin || pin.length < 4 || isLoading}
+                onPress={handleStepThree}
+                label={isLoading ? "Creating account..." : "Create Account"}
+                containerClassName="w-full bg-[#065f46] rounded"
+                textClassName="text-white"
+              />
+            </View>
+          )}
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 };
 

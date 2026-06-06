@@ -18,13 +18,10 @@ declare interface User {
   refCode?: string;
   invitedCode?: string;
   avatar?: string;
-  phone?: string;
   settings: {
     showBalance: boolean;
-    darkMode: boolean | null;
   };
   $updatedAt: string;
-  login_preference: "remember" | "always" | "timeout";
   pref_airtime?: string;
   pref_data?: string;
   pref_tv?: string;

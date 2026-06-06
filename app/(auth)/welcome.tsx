@@ -1,6 +1,6 @@
 import CustomButton from "@/components/CustomButton";
 import { Text } from "@/components/ui/text";
-import { images } from "@/constants";
+import { LOGO } from "@/constants";
 import { router } from "expo-router";
 import React, { useEffect, useRef } from "react";
 import { Animated, Dimensions, Image, StyleSheet, View } from "react-native";
@@ -245,13 +245,13 @@ const IllustrationSvg = () => (
 
 // ─── Main component ───────────────────────────────────────────────────────────
 const Onboarding = () => (
-  <SafeAreaView className="flex-1 bg-background dark:bg-background-dark relative">
+  <SafeAreaView className="flex-1 bg-background-dark relative">
     <Background />
 
     {/* Logo */}
     <View className="absolute top-10 left-0 right-0">
       <Image
-        source={images.utill2}
+        source={LOGO.dark}
         className="w-24 h-20 mx-auto"
         resizeMode="contain"
       />

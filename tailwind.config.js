@@ -24,7 +24,7 @@ module.exports = {
         PoppinsBold: ['Poppins-Bold', 'sans-serif'],
       },
       colors: {
-        border: '#7575758e',
+        border: '#4b5563',
         input: 'hsl(var(--input))',
         ring: 'hsl(var(--ring))',
         background: {

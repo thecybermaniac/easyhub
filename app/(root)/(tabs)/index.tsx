@@ -1,6 +1,4 @@
-import { PromoSlider } from "@/components/PromoSlider";
 import TodoCard from "@/components/TodoCard";
-import { images } from "@/constants";
 import { services } from "@/constants/data";
 import { appwriteConfig, db } from "@/lib/appwrite/config";
 import { useUserStore } from "@/store/user-store";
@@ -61,7 +59,7 @@ const HomeScreen = () => {
   };
 
   return (
-    <SafeAreaView className="bg-background dark:bg-background-brandDark flex-1">
+    <SafeAreaView className="bg-background-dark flex-1">
       <View className="flex flex-row justify-between items-center py-4 px-5">
         <View className="flex-col items-start gap-1">
           <Text className="text-primary dark:text-primary-foreground text-lg font-PoppinsSemiBold">
@@ -189,7 +187,7 @@ const HomeScreen = () => {
           />
         </View>
 
-        <View className="mt-4">
+        {/* <View className="mt-4">
           <PromoSlider
             images={[
               {
@@ -206,7 +204,7 @@ const HomeScreen = () => {
               },
             ]}
           />
-        </View>
+        </View> */}
       </ScrollView>
     </SafeAreaView>
   );

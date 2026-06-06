@@ -23,8 +23,8 @@ export const OTPInput: React.FC<OTPInputProps> = ({
   const [focusedIndex, setFocusedIndex] = useState<number>(-1);
   const inputsRef = useRef<TextInput[]>([]);
 
-  const BOX_WIDTH = length > 4 ? 42 : 64;
-  const BOX_HEIGTH = length > 4 ? 42 : 60;
+  const BOX_WIDTH = length > 4 ? 42 : 74;
+  const BOX_HEIGTH = length > 4 ? 42 : 50;
 
   useEffect(() => {
     onChange?.(code.join(""));
@@ -101,7 +101,7 @@ export const OTPInput: React.FC<OTPInputProps> = ({
             textContentType="oneTimeCode" // iOS SMS autofill
             autoComplete="one-time-code" // Android SMS autofill
             className={cn(
-              "border border-border dark:border-primary-foregroundMuted text-xl text-center dark:text-primary-foreground font-PoppinsRegular rounded",
+              "border border-border text-xl text-center text-foreground-dark font-PoppinsRegular rounded",
               inputClassName,
               focusedIndex === i && "border-brand-light dark:border-brand",
             )}

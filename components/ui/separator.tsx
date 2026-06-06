@@ -12,7 +12,7 @@ function Separator({
       decorative={decorative}
       orientation={orientation}
       className={cn(
-        "bg-[#7575758e] dark:bg-primary-foregroundMuted shrink-0",
+        "bg-border dark:bg-primary-foregroundMuted shrink-0",
         orientation === "horizontal" ? "h-[1px] w-full" : "h-full w-[1.5px]",
         className,
       )}

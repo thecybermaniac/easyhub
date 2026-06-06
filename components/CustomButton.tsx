@@ -1,7 +1,6 @@
-import { images } from "@/constants";
 import { cn } from "@/lib/utils";
 import React from "react";
-import { Image, Text, TouchableOpacity } from "react-native";
+import { Text, TouchableOpacity } from "react-native";
 
 interface ButtonProps {
   label: string;
@@ -32,18 +31,8 @@ const CustomButton = ({
       onPress={onPress}
       disabled={disabled || isLoading}
     >
-      {icon && (
-        <Image
-          source={images[icon as keyof typeof images]}
-          resizeMode="contain"
-          className="w-6 h-6 mr-2"
-        />
-      )}
       <Text
-        className={cn(
-          "text-white font-PoppinsSemiBold text-base",
-          textClassName,
-        )}
+        className={cn("text-white font-PoppinsMedium text-sm", textClassName)}
       >
         {label}
       </Text>
