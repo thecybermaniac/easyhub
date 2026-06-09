@@ -1,15 +1,14 @@
 import { ConfirmOptions } from "@/constants/toast/ToastContext";
-import { AlertTriangle } from "lucide-react-native";
+import { cn } from "@/lib/utils";
+import { Ionicons } from "@expo/vector-icons";
 import React, { useEffect, useRef } from "react";
 import {
-    Animated,
-    Modal,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    TouchableWithoutFeedback,
-    useColorScheme,
-    View,
+  Animated,
+  Modal,
+  Text,
+  TouchableOpacity,
+  TouchableWithoutFeedback,
+  View,
 } from "react-native";
 
 export const ConfirmDialog = ({
@@ -18,10 +17,10 @@ export const ConfirmDialog = ({
   confirmLabel = "Confirm",
   cancelLabel = "Cancel",
   variant = "default",
+  icon,
   onConfirm,
   onCancel,
 }: ConfirmOptions) => {
-  const isDark = useColorScheme() === "dark";
   const scale = useRef(new Animated.Value(0.94)).current;
   const opacity = useRef(new Animated.Value(0)).current;
 
@@ -44,109 +43,58 @@ export const ConfirmDialog = ({
   const isDanger = variant === "danger";
 
   return (
-    <Modal transparent animationType="none" visible onRequestClose={onCancel}>
+    <Modal transparent animationType="none" visible>
       <TouchableWithoutFeedback onPress={onCancel}>
-        <Animated.View style={[styles.backdrop, { opacity }]}>
+        <Animated.View
+          className="flex-1 items-center justify-center bg-black/30"
+          style={{ opacity }}
+        >
           <TouchableWithoutFeedback>
-            <Animated.View
-              style={[
-                styles.box,
-                {
-                  transform: [{ scale }],
-                  backgroundColor: isDark ? "#1c1c1e" : "#ffffff",
-                  borderColor: isDark
-                    ? "rgba(255,255,255,0.08)"
-                    : "rgba(0,0,0,0.08)",
-                },
-              ]}
-            >
+            <Animated.View className="w-full max-w-[345px] flex-col items-center rounded p-6 bg-background-dark-100">
               <View
-                style={[
-                  styles.iconWrap,
-                  {
-                    backgroundColor: isDanger
-                      ? isDark
-                        ? "#501313"
-                        : "#FCEBEB"
-                      : isDark
-                        ? "#26215C"
-                        : "#EEEDFE",
-                  },
-                ]}
+                className={cn(
+                  "mb-4 h-12 w-12 items-center justify-center rounded-full",
+                  isDanger ? "bg-red-500/20" : "bg-border/20",
+                )}
               >
-                <AlertTriangle
+                <Ionicons
+                  name={icon}
                   size={18}
-                  color={isDanger ? "#E24B4A" : "#7F77DD"}
+                  color={isDanger ? "#E24B4A" : "#9ca3af"}
                   strokeWidth={1.75}
                 />
               </View>
 
-              <Text
-                style={[
-                  styles.title,
-                  { color: isDark ? "#ffffff" : "#0f0f0f" },
-                ]}
-              >
+              <Text className="mb-1.5 font-PoppinsMedium text-base leading-6 text-foreground-dark">
                 {title}
               </Text>
 
-              {description ? (
-                <Text
-                  style={[
-                    styles.desc,
-                    {
-                      color: isDark
-                        ? "rgba(255,255,255,0.5)"
-                        : "rgba(0,0,0,0.45)",
-                    },
-                  ]}
-                >
+              {description && (
+                <Text className="mb-5 font-PoppinsRegular text-xs text-center leading-5 text-foreground-muted-dark">
                   {description}
                 </Text>
-              ) : null}
+              )}
 
-              <View style={styles.actions}>
+              <View className="mt-1 flex-row gap-2">
                 <TouchableOpacity
-                  style={[
-                    styles.btn,
-                    {
-                      backgroundColor: isDark
-                        ? "rgba(255,255,255,0.06)"
-                        : "rgba(0,0,0,0.04)",
-                      borderColor: isDark
-                        ? "rgba(255,255,255,0.1)"
-                        : "rgba(0,0,0,0.1)",
-                    },
-                  ]}
+                  className="flex-1 items-center rounded border py-2.5 border-border bg-background-dark/50"
                   onPress={onCancel}
                   activeOpacity={0.7}
                 >
-                  <Text
-                    style={[
-                      styles.btnText,
-                      {
-                        color: isDark
-                          ? "rgba(255,255,255,0.6)"
-                          : "rgba(0,0,0,0.5)",
-                      },
-                    ]}
-                  >
+                  <Text className="font-PoppinsMedium text-xs text-foreground-muted-dark">
                     {cancelLabel}
                   </Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
-                  style={[
-                    styles.btn,
-                    styles.btnPrimary,
-                    {
-                      backgroundColor: isDanger ? "#E24B4A" : "#065f46",
-                    },
-                  ]}
+                  className={cn(
+                    "flex-1 items-center rounded py-2.5",
+                    isDanger ? "bg-red-500" : "bg-brand",
+                  )}
                   onPress={onConfirm}
                   activeOpacity={0.8}
                 >
-                  <Text style={[styles.btnText, { color: "#fff" }]}>
+                  <Text className="font-PoppinsMedium text-xs text-white">
                     {confirmLabel}
                   </Text>
                 </TouchableOpacity>
@@ -158,57 +106,3 @@ export const ConfirmDialog = ({
     </Modal>
   );
 };
-
-const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.3)",
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 24,
-  },
-  box: {
-    width: "100%",
-    maxWidth: 340,
-    borderRadius: 16,
-    borderWidth: 0.5,
-    padding: 24,
-  },
-  iconWrap: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 16,
-  },
-  title: {
-    fontSize: 15,
-    fontFamily: "PoppinsMedium",
-    lineHeight: 22,
-    marginBottom: 6,
-  },
-  desc: {
-    fontSize: 13,
-    fontFamily: "PoppinsRegular",
-    lineHeight: 20,
-    marginBottom: 20,
-  },
-  actions: {
-    flexDirection: "row",
-    gap: 8,
-    marginTop: 4,
-  },
-  btn: {
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: 10,
-    alignItems: "center",
-    borderWidth: 0.5,
-  },
-  btnPrimary: { borderColor: "transparent" },
-  btnText: {
-    fontSize: 13,
-    fontFamily: "PoppinsMedium",
-  },
-});

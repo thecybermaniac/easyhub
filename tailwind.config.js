@@ -38,7 +38,7 @@ module.exports = {
           DEFAULT: '#000000',
           dark: '#F8F8F8',
           muted: '#595F67',
-          "muted-dark": '#6b7280',
+          "muted-dark": '#9ca3af',
         },
         brand: {
           DEFAULT: '#065f46',

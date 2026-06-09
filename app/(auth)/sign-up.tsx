@@ -119,7 +119,7 @@ const SignUp = () => {
 
             const hashedPin = await hashPin(pin);
 
-            await fetchAPI("/api/db/createuser", {
+            await fetchAPI("/api/db/create-user", {
               method: "POST",
               headers: {
                 "Content-Type": "application/json",
@@ -135,7 +135,7 @@ const SignUp = () => {
             });
 
             const normalizedUserData: User = {
-              $id: signUp?.createdUserId || "",
+              id: signUp?.createdUserId || "",
               name: formData.name,
               email: formData.email,
               balance: "0.00",

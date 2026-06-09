@@ -47,6 +47,9 @@ export async function POST(request: Request): Promise<Response> {
         channel: data.data.channel,
         currency: data.data.currency,
       },
+      // Included for card_link mode — null for non-card channels
+      authorization: data.data.authorization ?? null,
+      customerEmail: data.data.customer?.email ?? null,
     });
   } catch (err) {
     console.error("[verify] Error:", err);

@@ -1,21 +1,23 @@
 import CustomButton from "@/components/CustomButton";
 import CustomInput from "@/components/CustomInput";
-import { Separator } from "@/components/ui/separator";
 import { images } from "@/constants";
+import { CARD_AUTH_STORE_KEY } from "@/constants/data";
+import { ToastContext } from "@/constants/toast/ToastContext";
+import { fetchAPI } from "@/lib/fetch";
 import { useUserStore } from "@/store/user-store";
-import { useUser } from "@clerk/expo";
-import * as Clipboard from "expo-clipboard";
+import { StoredCardAuthorization } from "@/types/type";
+import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
+import * as SecureStore from "expo-secure-store";
 import {
   ArrowLeft,
-  CheckIcon,
   ChevronRight,
-  CopyIcon,
-  HelpCircle,
-  User,
+  CreditCard,
+  Trash2,
 } from "lucide-react-native";
-import React, { useState } from "react";
+import React, { useContext, useEffect, useState } from "react";
 import {
+  ActivityIndicator,
   Image,
   Keyboard,
   ScrollView,
@@ -26,152 +28,406 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+type PayMethod = "saved_card" | "checkout";
+
 export default function FundScreen() {
-  const { user } = useUser();
-  const { user: dbUser } = useUserStore();
-  const [userVerified, setUserVerified] = useState(false);
+  const { user, setUser } = useUserStore();
+  const { showConfirm } = useContext(ToastContext);
   const colorScheme = useColorScheme();
   const isDarkMode = colorScheme === "dark";
+
+  const [linkedCard, setLinkedCard] = useState<StoredCardAuthorization | null>(
+    null,
+  );
+  const [checkingCard, setCheckingCard] = useState(true);
+  const [selectedMethod, setSelectedMethod] = useState<PayMethod>("checkout");
+
   const [amount, setAmount] = useState("");
-  const [copied, setCopied] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const customerEmail =
-    user?.primaryEmailAddress?.emailAddress ?? "customer@example.com";
+  // ─── Load saved card on mount ─────────────────────────────────────────────
+  useEffect(() => {
+    (async () => {
+      try {
+        const raw = await SecureStore.getItemAsync(CARD_AUTH_STORE_KEY);
+        if (raw) {
+          const parsed: StoredCardAuthorization = JSON.parse(raw);
+          if (parsed.reusable) {
+            setLinkedCard(parsed);
+            setSelectedMethod("saved_card");
+          }
+        }
+      } catch {
+        // treat as no card
+      } finally {
+        setCheckingCard(false);
+      }
+    })();
+  }, []);
 
-  const handleCopy = () => {
-    Clipboard.setStringAsync(
-      "Chinedum Harrison Ehiogu\n9043055140\nMoniepoint MFB",
-    );
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  // ─── Unlink card ──────────────────────────────────────────────────────────
+  const handleUnlinkCard = () => {
+    showConfirm({
+      title: "Delete Linked Card",
+      description: `Are you sure you want to delete ${linkedCard?.bank} card ending in ${linkedCard?.last4}? Removing the card will allow you to link another one.`,
+      icon: "card",
+      variant: "danger",
+      confirmLabel: "Delete",
+      onConfirm: async () => {
+        await SecureStore.deleteItemAsync(CARD_AUTH_STORE_KEY);
+        setLinkedCard(null);
+        setSelectedMethod("checkout");
+      },
+    });
   };
 
-  const handleContinue = async () => {
+  // ─── Deposit button handler ───────────────────────────────────────────────
+  const handleDeposit = async () => {
     Keyboard.dismiss();
-    if (!amount || parseFloat(amount) <= 0) return;
+    if (!amount || parseFloat(amount) < 100) return;
 
     setError(null);
     setIsLoading(true);
 
     try {
-      // Initialize transaction server-side → get authorization_url
-      const response = await fetch("/api/paystack/initialize", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: customerEmail,
-          amount: parseFloat(amount),
-        }),
-      });
-
-      const result = await response.json();
-
-      if (!result.success) {
-        setError(result.message ?? "Failed to initialize payment.");
-        return;
+      if (selectedMethod === "saved_card" && linkedCard) {
+        await chargeCard();
+      } else {
+        await initializeCheckout();
       }
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
-      // Navigate to our branded WebView screen, passing URL + reference
+  // ─── Charge saved card directly ───────────────────────────────────────────
+  const chargeCard = async () => {
+    if (!linkedCard) return;
+
+    const response = await fetch("/api/paystack/charge", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        authorization_code: linkedCard.authorization_code,
+        email: linkedCard.email,
+        amount: parseFloat(amount),
+      }),
+    });
+
+    const result = await response.json();
+
+    if (result.requires_action) {
       router.push({
         pathname: "/paystack",
         params: {
           authorizationUrl: result.authorization_url,
           reference: result.reference,
           amount,
+          mode: "deposit",
         },
       });
-    } catch (err) {
-      console.error("[fund] Initialize error:", err);
+      return;
+    }
+
+    if (!result.success) {
+      setError(result.message ?? "Charge failed. Please try again.");
+      return;
+    }
+
+    const depositAmount = result.transaction.amount;
+    const newBalance = parseFloat(user?.balance ?? "0") + depositAmount;
+
+    // Update DB
+    await fetchAPI("/api/db/update-user", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        id: user?.id,
+        balance: newBalance.toString(),
+      }),
+    });
+
+    // Update local store
+    setUser((prev) =>
+      prev ? { ...prev, balance: newBalance.toString() } : prev,
+    );
+
+    router.replace({
+      pathname: "/paystack/status",
+      params: {
+        status: "success",
+        amount: depositAmount.toString(),
+        method: "saved_card",
+      },
+    });
+  };
+
+  // ─── Open Paystack checkout WebView ──────────────────────────────────────
+  const initializeCheckout = async () => {
+    const response = await fetch("/api/paystack/initialize", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: user?.email,
+        amount: parseFloat(amount),
+        mode: "deposit",
+      }),
+    });
+
+    const result = await response.json();
+
+    if (!result.success) {
+      setError(result.message ?? "Failed to initialize payment.");
+      return;
+    }
+
+    router.push({
+      pathname: "/paystack",
+      params: {
+        authorizationUrl: result.authorization_url,
+        reference: result.reference,
+        amount,
+        mode: "deposit",
+      },
+    });
+  };
+
+  // ─── Link card navigation ─────────────────────────────────────────────────
+  const handleLinkCard = async () => {
+    setError(null);
+    setIsLoading(true);
+
+    try {
+      const response = await fetch("/api/paystack/initialize", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: user?.email,
+          amount: 50,
+          mode: "card_link",
+        }),
+      });
+
+      const result = await response.json();
+
+      if (!result.success) {
+        setError(result.message ?? "Failed to start card linking.");
+        return;
+      }
+
+      router.push({
+        pathname: "/paystack",
+        params: {
+          authorizationUrl: result.authorization_url,
+          reference: result.reference,
+          amount: "50",
+          mode: "card_link",
+        },
+      });
+    } catch {
       setError("Something went wrong. Please try again.");
     } finally {
       setIsLoading(false);
     }
   };
 
+  const buttonDisabled = isLoading || !amount || parseFloat(amount) < 100;
+  const buttonLabel = isLoading
+    ? "Processing..."
+    : selectedMethod === "saved_card"
+      ? `Pay with Debit Card`
+      : "Deposit";
+
+  // ─── Render ───────────────────────────────────────────────────────────────
   return (
-    <SafeAreaView className="bg-background dark:bg-background-brandDark flex-1">
+    <SafeAreaView className="bg-background-dark flex-1">
       <ScrollView className="h-full" keyboardShouldPersistTaps="handled">
         {/* Header */}
-        <View className="flex flex-row justify-between items-center p-4 bg-white dark:bg-background-dark">
+        <View className="flex flex-row justify-between items-center p-4 bg-background-dark-100">
           <TouchableOpacity
             activeOpacity={0.8}
             onPress={() => router.back()}
             className="flex flex-row gap-2"
           >
             <ArrowLeft color={isDarkMode ? "white" : "black"} size={20} />
-            <Text className="font-PoppinsSemiBold dark:text-primary-foreground text-base">
+            <Text className="font-PoppinsMedium text-foreground-dark text-base">
               Fund Your Account
             </Text>
           </TouchableOpacity>
-          <TouchableOpacity>
-            <HelpCircle size={20} color={isDarkMode ? "white" : "black"} />
-          </TouchableOpacity>
         </View>
 
-        <View className="p-5">
-          {/* Bank Transfer Section */}
-          {userVerified ? (
-            <>
-              <Text className="dark:text-primary-foreground/50 text-foregroundMuted font-PoppinsMedium mb-1">
-                Bank Transfer Information
-              </Text>
-              <View className="bg-white dark:bg-background-dark p-4 rounded flex flex-row justify-between items-center">
-                <View>
-                  <Text className="text-xl font-RobotoBold text-primary dark:text-primary-foreground tracking-wider">
-                    9043055140 | Moniepoint
-                  </Text>
-                  <Text className="font-PoppinsMedium text-foregroundMuted dark:text-primary-foregroundMuted">
-                    Chinedum Harrison Ehiogu
-                  </Text>
-                </View>
-                <TouchableOpacity onPress={handleCopy} className="p-2">
-                  {copied ? (
-                    <CheckIcon size={18} color="green" />
-                  ) : (
-                    <CopyIcon size={18} color={isDarkMode ? "white" : "dark"} />
-                  )}
-                </TouchableOpacity>
-              </View>
-            </>
-          ) : (
-            <>
-              <Text className="dark:text-primary-foreground text-lg font-PoppinsMedium">
-                Virtual Account
-              </Text>
-              <Text className="dark:text-primary-foreground/50 text-foregroundMuted font-PoppinsRegular">
-                Setup a virtual account for EasyHub deposits. This makes it
-                easier to fund your account.
-              </Text>
-              <TouchableOpacity
-                activeOpacity={0.8}
-                className="flex flex-row justify-between items-center bg-white dark:bg-background-dark p-4 rounded mt-2"
-                onPress={() => setUserVerified(true)}
-              >
-                <View className="flex flex-row gap-4 items-center">
-                  <User color="#595F67" />
-                  <Text className="dark:text-primary-foreground capitalize font-PoppinsMedium text-base">
-                    Setup Virtual Account
-                  </Text>
-                </View>
-                <ChevronRight color="#595F67" size={20} />
-              </TouchableOpacity>
-            </>
-          )}
-
-          <View className="mt-6 flex flex-row justify-center items-center gap-2">
-            <Separator className="w-20" />
-            <Text className="text-foregroundMuted dark:text-primary-foreground/50 font-PoppinsMedium">
-              OR USE OTHER METHODS
+        <View className="p-5 gap-5">
+          {/* ── Pay with ──────────────────────────────────────── */}
+          <View>
+            <Text className="text-foreground-dark font-PoppinsMedium mb-2">
+              Select Payment Method
             </Text>
-            <Separator className="w-20" />
+
+            {checkingCard ? (
+              <View className="flex flex-row items-center gap-3 bg-background-dark-100 p-4 rounded">
+                <ActivityIndicator size="small" color="#9ca3af" />
+                <Text className="text-foreground-muted-dark font-PoppinsRegular text-sm">
+                  Loading payment options...
+                </Text>
+              </View>
+            ) : (
+              <View className="gap-3">
+                {/* Saved card — only when linked */}
+                {linkedCard && (
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    onPress={() => setSelectedMethod("saved_card")}
+                    className={`flex flex-row items-center gap-3 p-4 rounded border ${
+                      selectedMethod === "saved_card"
+                        ? "border-brand bg-brand/5"
+                        : "border-border bg-background-dark-100"
+                    }`}
+                  >
+                    <View className="bg-brand/10 p-2 rounded-full">
+                      <CreditCard size={18} color="#9ca3af" />
+                    </View>
+                    <View className="flex-1">
+                      <Text className="text-foreground-dark font-PoppinsMedium text-sm capitalize">
+                        {linkedCard.bank}{" "}
+                        {linkedCard.card_type.replace("_", " ")} card
+                      </Text>
+                      <Text className="text-foreground-muted-dark font-PoppinsRegular text-xs mt-0.5">
+                        **** **** **** {linkedCard.last4} · Expires{" "}
+                        {linkedCard.exp_month}/{linkedCard.exp_year.slice(-2)}
+                      </Text>
+                    </View>
+                    <View className="flex flex-row items-center gap-2">
+                      <TouchableOpacity
+                        onPress={handleUnlinkCard}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      >
+                        <Trash2 size={15} color="#ef4444" />
+                      </TouchableOpacity>
+                      <View
+                        style={{
+                          width: 20,
+                          height: 20,
+                          borderRadius: 10,
+                          borderWidth: 2,
+                          borderColor:
+                            selectedMethod === "saved_card"
+                              ? "#065f46"
+                              : "#6b7280",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          backgroundColor:
+                            selectedMethod === "saved_card"
+                              ? "#065f46"
+                              : "transparent",
+                        }}
+                      >
+                        {selectedMethod === "saved_card" && (
+                          <View
+                            style={{
+                              width: 8,
+                              height: 8,
+                              borderRadius: 4,
+                              backgroundColor: "white",
+                            }}
+                          />
+                        )}
+                      </View>
+                    </View>
+                  </TouchableOpacity>
+                )}
+
+                {/* Paystack checkout */}
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  onPress={() => setSelectedMethod("checkout")}
+                  className={`flex flex-row items-center gap-3 p-4 rounded border ${
+                    selectedMethod === "checkout"
+                      ? "border-brand bg-brand/5"
+                      : "border-border bg-background-dark-100"
+                  }`}
+                >
+                  <View className="bg-emerald-500/10 p-2 rounded-full">
+                    <Ionicons
+                      name="shield-checkmark"
+                      size={18}
+                      color="#10b981"
+                    />
+                  </View>
+                  <View className="flex-1">
+                    <Text className="text-foreground-dark font-PoppinsMedium text-sm">
+                      Paystack Checkout
+                    </Text>
+                    <Text className="text-foreground-muted-dark font-PoppinsRegular text-xs mt-0.5">
+                      Card, bank transfer, USSD
+                    </Text>
+                  </View>
+                  <View
+                    style={{
+                      width: 20,
+                      height: 20,
+                      borderRadius: 10,
+                      borderWidth: 2,
+                      borderColor:
+                        selectedMethod === "checkout" ? "#065f46" : "#6b7280",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      backgroundColor:
+                        selectedMethod === "checkout"
+                          ? "#065f46"
+                          : "transparent",
+                    }}
+                  >
+                    {selectedMethod === "checkout" && (
+                      <View
+                        style={{
+                          width: 8,
+                          height: 8,
+                          borderRadius: 4,
+                          backgroundColor: "white",
+                        }}
+                      />
+                    )}
+                  </View>
+                </TouchableOpacity>
+
+                {/* Link debit card — only when no card linked, plain nav row */}
+                {!linkedCard && (
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    onPress={handleLinkCard}
+                    disabled={isLoading}
+                    className="flex flex-row items-center gap-3 p-4 rounded border border-border bg-background-dark-100"
+                  >
+                    <View className="bg-blue-500/10 p-2 rounded-full">
+                      <Ionicons name="card-outline" size={18} color="#3b82f6" />
+                    </View>
+                    <View className="flex-1">
+                      <Text className="text-foreground-dark font-PoppinsMedium text-sm">
+                        Link debit card
+                      </Text>
+                      <Text className="text-foreground-muted-dark font-PoppinsRegular text-xs mt-0.5">
+                        Save card for quick future deposits
+                      </Text>
+                    </View>
+                    {isLoading ? (
+                      <ActivityIndicator size="small" color="#9ca3af" />
+                    ) : (
+                      <ChevronRight size={18} color="#9ca3af" />
+                    )}
+                  </TouchableOpacity>
+                )}
+              </View>
+            )}
           </View>
 
-          <View className="mt-6">
+          {/* ── Amount input (always visible) ────────────────── */}
+          <View className="mt-4">
             <CustomInput
               label="Amount"
-              placeholder="0.00"
+              placeholder="Enter deposit amount"
               value={amount}
               onChangeText={(text) => {
                 setAmount(text);
@@ -180,36 +436,37 @@ export default function FundScreen() {
               keyboardType="number-pad"
               amountField
             />
-
-            {/* Inline error */}
             {error ? (
               <Text className="text-red-500 font-PoppinsRegular text-xs mt-2">
                 {error}
               </Text>
             ) : (
-              <Text className="text-xs font-PoppinsRegular text-foregroundMuted dark:text-primary-foregroundMuted mt-2">
-                Minimum deposit amount is 100 NGN
-              </Text>
+              <View className="flex-row items-center gap-1 mt-2">
+                <Ionicons name="information-circle" size={14} color="#9ca3af" />
+                <Text className="text-xs font-PoppinsRegular text-foreground-muted-dark">
+                  Minimum deposit amount is ₦100
+                </Text>
+              </View>
             )}
-
-            <CustomButton
-              label={isLoading ? "Processing..." : "Deposit"}
-              disabled={!amount || isLoading || Number(amount) < 100}
-              onPress={handleContinue}
-              containerClassName="mt-4 bg-brand rounded"
-              textClassName="text-white"
-            />
           </View>
 
-          <Text className="dark:text-primary-foreground text-center font-PoppinsRegular text-xs mt-6">
-            Click to securely complete your payment.
-          </Text>
+          {/* ── Deposit button ────────────────────────────────── */}
+          <CustomButton
+            label={buttonLabel}
+            disabled={buttonDisabled}
+            onPress={handleDeposit}
+            containerClassName="bg-brand rounded"
+            textClassName="text-white"
+          />
 
-          <View className="mt-16 flex flex-row justify-center items-center gap-2">
+          <View className="flex-col justify-center items-center mt-10">
+            <Text className="text-foreground-muted-dark font-PoppinsMedium text-xs">
+              Powered by
+            </Text>
             <Image
-              source={isDarkMode ? images.paystackDark : images.paystack}
+              source={images.paystack}
               resizeMode="contain"
-              className="w-32 h-12"
+              className="w-32 h-10"
             />
           </View>
         </View>

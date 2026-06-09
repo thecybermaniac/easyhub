@@ -11,7 +11,7 @@ declare interface Transaction {
 }
 
 declare interface User {
-  $id: string;
+  id: string;
   name: string;
   email: string;
   balance: string;
@@ -70,3 +70,18 @@ export type SubscriptionType = {
   description: string;
   key: "renew" | "change" | "startimes";
 };
+
+export interface StoredCardAuthorization {
+  authorization_code: string;
+  card_type: string;
+  last4: string;
+  exp_month: string;
+  exp_year: string;
+  bin: string;
+  bank: string;
+  signature: string;
+  reusable: boolean;
+  country_code: string;
+  account_name: string | null;
+  email: string;
+}

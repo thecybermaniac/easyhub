@@ -1,7 +1,9 @@
-import { appwriteConfig, db } from "@/lib/appwrite/config";
+import { CARD_AUTH_STORE_KEY } from "@/constants/data";
+import { fetchAPI } from "@/lib/fetch";
 import { useUserStore } from "@/store/user-store";
-import { useUser } from "@clerk/expo";
+import { StoredCardAuthorization } from "@/types/type";
 import { router, useLocalSearchParams } from "expo-router";
+import * as SecureStore from "expo-secure-store";
 import { ArrowLeft, ShieldCheck } from "lucide-react-native";
 import React, { useCallback, useRef, useState } from "react";
 import {
@@ -15,22 +17,25 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
 
 export default function PaystackWebViewScreen() {
-  const { authorizationUrl, reference, amount } = useLocalSearchParams<{
+  const { authorizationUrl, reference, amount, mode } = useLocalSearchParams<{
     authorizationUrl: string;
     reference: string;
     amount: string;
+    /** "deposit" | "card_link" */
+    mode: string;
   }>();
 
-  const { user } = useUser();
-  const { user: dbUser, setUser } = useUserStore();
+  const isCardLink = mode === "card_link";
+
+  const { user, setUser } = useUserStore();
   const colorScheme = useColorScheme();
-  const isDarkMode = colorScheme === "dark";
 
   const [isLoading, setIsLoading] = useState(true);
   const [isVerifying, setIsVerifying] = useState(false);
   const [statusText, setStatusText] = useState("Connecting securely...");
   const progressAnim = useRef(new Animated.Value(0)).current;
 
+  // ─── Progress animation ───────────────────────────────────────────────────
   const animateProgress = (toValue: number) => {
     Animated.timing(progressAnim, {
       toValue,
@@ -51,13 +56,16 @@ export default function PaystackWebViewScreen() {
     setTimeout(() => setIsLoading(false), 400);
   };
 
+  // ─── Core verify handler ──────────────────────────────────────────────────
   const handleVerify = useCallback(
     async (ref: string) => {
       if (isVerifying) return;
       setIsVerifying(true);
 
       try {
-        setStatusText("Verifying payment...");
+        setStatusText(
+          isCardLink ? "Saving card details..." : "Verifying payment...",
+        );
         setIsLoading(true);
 
         const response = await fetch("/api/paystack/verify", {
@@ -76,15 +84,78 @@ export default function PaystackWebViewScreen() {
           return;
         }
 
+        // ── Card-link path ─────────────────────────────────────────────────
+        if (isCardLink) {
+          const authorization: StoredCardAuthorization = {
+            ...result.authorization,
+            email: user?.email,
+          };
+
+          if (!authorization.reusable) {
+            // The card came back as non-reusable — surface a friendly error
+            router.replace({
+              pathname: "/paystack/status",
+              params: {
+                status: "failed",
+                message:
+                  "This card cannot be saved for future charges. Please try a different card.",
+              },
+            });
+            return;
+          }
+
+          // Persist authorization to SecureStore
+          await SecureStore.setItemAsync(
+            CARD_AUTH_STORE_KEY,
+            JSON.stringify(authorization),
+          );
+
+          // Credit user back the ₦50 tokenization charge
+          const tokenizationAmount = result.transaction.amount; // already in Naira from verify endpoint
+          const currentBalance = parseFloat(user?.balance ?? "0");
+          const newBalance = currentBalance + tokenizationAmount;
+
+          await fetchAPI("/api/db/update-user", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              id: user?.id,
+              balance: newBalance.toString(),
+            }),
+          });
+
+          setUser((prev) =>
+            prev ? { ...prev, balance: newBalance.toString() } : prev,
+          );
+
+          router.replace({
+            pathname: "/paystack/status",
+            params: {
+              status: "card_linked",
+              last4: authorization.last4,
+              bank: authorization.bank,
+              cardType: authorization.card_type,
+            },
+          });
+          return;
+        }
+
+        // ── Normal deposit path ────────────────────────────────────────────
         const depositAmount = result.transaction.amount;
-        const currentBalance = parseFloat(dbUser?.balance ?? "0");
+        const currentBalance = parseFloat(user?.balance ?? "0");
         const newBalance = currentBalance + depositAmount;
 
-        await db.updateRow({
-          databaseId: appwriteConfig.dbId,
-          tableId: "users",
-          rowId: user!.id,
-          data: { balance: newBalance.toString() },
+        await fetchAPI("/api/db/update-user", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            id: user?.id,
+            balance: newBalance.toString(),
+          }),
         });
 
         setUser((prev) =>
@@ -93,9 +164,13 @@ export default function PaystackWebViewScreen() {
 
         router.replace({
           pathname: "/paystack/status",
-          params: { status: "success", amount: depositAmount.toString() },
+          params: {
+            status: "success",
+            amount: depositAmount.toString(),
+            method: "checkout",
+          },
         });
-      } catch (err) {
+      } catch {
         router.replace({
           pathname: "/paystack/status",
           params: { status: "failed", message: "Verification error" },
@@ -104,43 +179,46 @@ export default function PaystackWebViewScreen() {
         setIsVerifying(false);
       }
     },
-    [dbUser, user, setUser],
+    [user, setUser, isCardLink],
   );
 
+  // ─── Injected JS: detect success / cancel inside Paystack checkout ────────
   const injectedJS = `
-  (function() {
-    const check = setInterval(function() {
-      const bodyText = document.body.innerText.toLowerCase();
-      if (bodyText.includes("payment successful") || bodyText.includes("transaction successful")) {
-        window.ReactNativeWebView.postMessage("PAYMENT_SUCCESS");
-        clearInterval(check);
-      }
-    }, 1000);
+    (function() {
+      const check = setInterval(function() {
+        const bodyText = document.body.innerText.toLowerCase();
+        if (
+          bodyText.includes("payment successful") ||
+          bodyText.includes("transaction successful")
+        ) {
+          window.ReactNativeWebView.postMessage("PAYMENT_SUCCESS");
+          clearInterval(check);
+        }
+      }, 1000);
 
-    document.addEventListener('click', function(e) {
-      const target = e.target;
-      const buttonText = (target.innerText || target.value || "").toLowerCase().trim();
-      if (buttonText === 'cancel' || buttonText === 'cancel payment' || buttonText === 'cancel transaction') {
-        window.ReactNativeWebView.postMessage("PAYMENT_CANCELLED");
-      }
-    }, true);
-  })();
-  true;
-`;
+      document.addEventListener('click', function(e) {
+        const target = e.target;
+        const buttonText = (target.innerText || target.value || "").toLowerCase().trim();
+        if (
+          buttonText === 'cancel' ||
+          buttonText === 'cancel payment' ||
+          buttonText === 'cancel transaction'
+        ) {
+          window.ReactNativeWebView.postMessage("PAYMENT_CANCELLED");
+        }
+      }, true);
+    })();
+    true;
+  `;
 
   const handleMessage = (event: any) => {
     const data = event.nativeEvent.data;
 
-    if (data === "PAYMENT_SUCCESS") {
-      handleVerify(reference);
-    }
+    if (data === "PAYMENT_SUCCESS") handleVerify(reference);
 
     if (data === "PAYMENT_CANCELLED") {
-      if (router.canGoBack()) {
-        router.back();
-      } else {
-        router.replace("/(root)/(tabs)");
-      }
+      if (router.canGoBack()) router.back();
+      else router.replace("/(root)/(tabs)");
     }
 
     if (data === "PAYMENT_FAILED") {
@@ -181,24 +259,25 @@ export default function PaystackWebViewScreen() {
     outputRange: ["0%", "100%"],
   });
 
+  // ─── UI ───────────────────────────────────────────────────────────────────
   return (
     <SafeAreaView className="flex-1 bg-white dark:bg-background-brandDark">
       {/* Header */}
-      <View className="flex-row items-center justify-between px-4 py-3 bg-white dark:bg-background-dark">
+      <View className="flex-row items-center justify-between px-4 py-3 bg-background-dark-100">
         <TouchableOpacity
           onPress={() => router.replace("/(root)/(tabs)")}
           className="flex-row items-center gap-2"
         >
-          <ArrowLeft color={isDarkMode ? "#FFFFFF" : "#0F1117"} size={20} />
+          <ArrowLeft color="white" size={20} />
           <View>
-            <Text className="font-PoppinsSemiBold dark:text-primary-foreground text-base">
-              Fund Your Account
+            <Text className="font-PoppinsMedium text-foreground-dark text-base">
+              {isCardLink ? "Link Debit Card" : "Fund Your Account"}
             </Text>
           </View>
         </TouchableOpacity>
       </View>
 
-      {/* Progress Bar Container */}
+      {/* Progress Bar */}
       <View className="h-[3px] bg-gray-200 dark:bg-[#2A2D3A]">
         <Animated.View
           style={{ width: progressWidth }}
@@ -212,6 +291,15 @@ export default function PaystackWebViewScreen() {
           <ShieldCheck size={15} color="#10B981" />
           <Text className="text-[12px] mt-1 font-PoppinsRegular text-emerald-500">
             {statusText}
+          </Text>
+        </View>
+      )}
+
+      {/* Card-link context banner */}
+      {isCardLink && !isLoading && (
+        <View className="px-4 py-2 bg-blue-50 dark:bg-blue-900/10">
+          <Text className="text-[11px] font-PoppinsRegular text-blue-500 text-center">
+            A refundable charge of ₦50 will be made to verify your card.
           </Text>
         </View>
       )}

@@ -18,6 +18,7 @@ export interface ConfirmOptions {
   onConfirm: () => void;
   onCancel?: () => void;
   variant?: "danger" | "default";
+  icon: any;
 }
 
 export interface ToastItem extends ToastOptions {

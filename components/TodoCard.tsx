@@ -16,19 +16,19 @@ const TodoCard = ({
   onPress: () => void;
 }) => {
   return (
-    <View className="bg-white dark:bg-background-dark p-2 rounded flex flex-row justify-between items-center">
+    <View className="bg-background-dark-100 p-2 rounded flex flex-row justify-between items-center">
       <View className="flex flex-row gap-2 items-center">
         <Ionicons
           name={icon as any}
           size={20}
-          color={isDarkMode ? "#f8f8f880" : "#595F67"}
-          className="bg-foregroundMuted/10 dark:bg-primary-foregroundMuted/5 p-2 rounded-full"
+          color="#f8f8f880"
+          className="bg-foreground-muted-dark/10 p-2 rounded-full"
         />
         <View>
-          <Text className="text-primary dark:text-primary-foreground font-PoppinsMedium">
+          <Text className="text-foreground-dark font-PoppinsMedium">
             {title}
           </Text>
-          <Text className="text-foregroundMuted dark:text-primary-foregroundMuted font-PoppinsRegular text-xs -mt-1">
+          <Text className="text-foreground-muted-dark font-PoppinsRegular text-xs -mt-0.5">
             {description}
           </Text>
         </View>
@@ -38,9 +38,7 @@ const TodoCard = ({
         onPress={onPress}
         activeOpacity={0.8}
       >
-        <Text className="text-primary-foreground font-PoppinsMedium mt-1">
-          GO
-        </Text>
+        <Text className="text-foreground-dark font-PoppinsMedium mt-1">GO</Text>
       </TouchableOpacity>
     </View>
   );

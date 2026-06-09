@@ -74,11 +74,7 @@ const CustomInput = ({
             <Text
               className={cn(
                 "text-3xl font-RobotoBold",
-                focus
-                  ? "text-brand"
-                  : isDarkMode
-                    ? "text-primary-foregroundMuted"
-                    : "text-foregroundMuted",
+                focus ? "text-brand" : "text-foreground-muted-dark",
               )}
             >
               ₦
@@ -89,7 +85,7 @@ const CustomInput = ({
 
         <View className="flex-1 relative">
           {!value && placeholder && (
-            <Text className="text-foreground-muted-dark text-sm font-PoppinsMedium absolute top-3 left-1">
+            <Text className="text-foreground-muted-dark text-sm font-PoppinsRegular absolute top-3 left-1">
               {placeholder}
             </Text>
           )}

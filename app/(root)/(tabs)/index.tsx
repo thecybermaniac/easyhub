@@ -1,14 +1,78 @@
+import LineChart from "@/components/charts/LineChart";
+import PieChart from "@/components/charts/PieChart";
+import { PromoSlider } from "@/components/PromoSlider";
 import TodoCard from "@/components/TodoCard";
+import TransactionRow from "@/components/TransactionRow";
+import { images } from "@/constants";
 import { services } from "@/constants/data";
-import { appwriteConfig, db } from "@/lib/appwrite/config";
+import { fetchAPI } from "@/lib/fetch";
 import { useUserStore } from "@/store/user-store";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { Bell, Eye, EyeOff, History, Plus } from "lucide-react-native";
+import {
+  Bell,
+  ChevronRight,
+  Eye,
+  EyeOff,
+  History,
+  Plus,
+  Sparkles,
+} from "lucide-react-native";
 import { useColorScheme } from "nativewind";
 import React, { useState } from "react";
-import { ScrollView, Text, TouchableOpacity, View } from "react-native";
+import { Image, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+
+const SPENDING_LINE_DATA = [
+  { label: "Jan", value: 12400 },
+  { label: "Feb", value: 8900 },
+  { label: "Mar", value: 15200 },
+  { label: "Apr", value: 11700 },
+  { label: "May", value: 19800 },
+  { label: "Jun", value: 14300 },
+  { label: "Jul", value: 17500 },
+];
+
+const PIE_DATA = [
+  { label: "Airtime", value: 35, color: "#065f46" },
+  { label: "Data", value: 28, color: "#10b981" },
+  { label: "Electricity", value: 20, color: "#34d399" },
+  { label: "Cable TV", value: 17, color: "#6ee7b7" },
+  { label: "Others", value: 10, color: "#9ca3af" },
+];
+
+const RECENT_TRANSACTIONS = [
+  {
+    id: "txn_001",
+    title: "MTN Airtime",
+    subtitle: "Phone: 08012345678",
+    amount: -500,
+    date: "Today, 2:14 PM",
+    type: "debit",
+    icon: "phone-portrait-outline",
+    iconColor: "#22d3ee",
+  },
+  {
+    id: "txn_002",
+    title: "Wallet Funded",
+    subtitle: "Via Bank Transfer",
+    amount: 5000,
+    date: "Yesterday, 9:03 AM",
+    type: "credit",
+    icon: "wallet-outline",
+    iconColor: "#4ade80",
+  },
+  {
+    id: "txn_003",
+    title: "AEDC Electricity",
+    subtitle: "Meter: 45120093812",
+    amount: -3500,
+    date: "Jun 04, 11:47 AM",
+    type: "debit",
+    icon: "flash-outline",
+    iconColor: "#f59e0b",
+  },
+];
 
 const HomeScreen = () => {
   const { user, setUser } = useUserStore();
@@ -26,18 +90,18 @@ const HomeScreen = () => {
   const balanceToggle = async () => {
     try {
       setShowBalance(!showBalance);
-      const settingsUpdate = {
-        showBalance: !showBalance,
-        darkMode: isDarkMode,
-      };
 
-      await db.updateRow({
-        databaseId: appwriteConfig.dbId,
-        tableId: "users",
-        rowId: user?.$id!,
-        data: {
-          settings: JSON.stringify(settingsUpdate),
+      await fetchAPI("/api/db/update-user", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
         },
+        body: JSON.stringify({
+          id: user?.id,
+          settings: JSON.stringify({
+            showBalance: !showBalance,
+          }),
+        }),
       });
 
       setUser((prev) => {
@@ -47,7 +111,6 @@ const HomeScreen = () => {
           ...prev,
           settings: {
             showBalance: !showBalance,
-            darkMode: isDarkMode,
           },
         };
       });
@@ -60,14 +123,21 @@ const HomeScreen = () => {
 
   return (
     <SafeAreaView className="bg-background-dark flex-1">
-      <View className="flex flex-row justify-between items-center py-4 px-5">
-        <View className="flex-col items-start gap-1">
-          <Text className="text-primary dark:text-primary-foreground text-lg font-PoppinsSemiBold">
-            Hi, {getUserName(user?.name)}
-          </Text>
-          <Text className="text-primary-foregroundMuted font-PoppinsRegular text-xs">
-            What bills do you want to pay today?
-          </Text>
+      <View className="flex flex-row justify-between items-center p-4">
+        <View className="flex-row items-center gap-1.5">
+          <Image
+            source={user?.avatar ? { uri: user.avatar } : images.defaultProfile}
+            className="w-10 h-10 rounded-full border-2 border-border"
+            resizeMode="cover"
+          />
+          <View>
+            <Text className="text-foreground-dark text-base font-PoppinsMedium">
+              Welcome, {getUserName(user?.name)}
+            </Text>
+            <Text className="text-foreground-muted-dark font-PoppinsRegular text-xs">
+              Have bills to pay today?
+            </Text>
+          </View>
         </View>
         <View className="flex flex-row items-center gap-4">
           <TouchableOpacity activeOpacity={0.8} className="relative">
@@ -76,7 +146,8 @@ const HomeScreen = () => {
           </TouchableOpacity>
         </View>
       </View>
-      <ScrollView className="h-full px-5">
+
+      <ScrollView className="h-full px-4">
         {/* Balance Card @start */}
         <View className="w-full bg-brand px-4 py-6 rounded flex flex-col gap-8 overflow-hidden">
           {/* Texture overlay - decorative circles */}
@@ -91,10 +162,10 @@ const HomeScreen = () => {
           <View className="flex flex-row justify-between items-start">
             <View>
               <Text className="text-sm text-[#f8f8f880] font-PoppinsRegular mb-1">
-                Wallet Balance
+                Available Balance
               </Text>
               {showBalance ? (
-                <Text className="text-3xl text-primary-foreground font-RobotoBold">
+                <Text className="text-3xl text-foreground-dark font-RobotoBold">
                   ₦
                   {Number(user?.balance || 0).toLocaleString(undefined, {
                     minimumFractionDigits: 2,
@@ -102,7 +173,7 @@ const HomeScreen = () => {
                   })}
                 </Text>
               ) : (
-                <Text className="text-3xl text-primary-foreground font-RobotoBold">
+                <Text className="text-3xl text-foreground-dark font-RobotoBold tracking-widest">
                   •••••••
                 </Text>
               )}
@@ -118,21 +189,21 @@ const HomeScreen = () => {
 
           <View className="flex flex-row gap-1">
             <TouchableOpacity
-              className="flex flex-row items-center gap-1 bg-emerald-500/50 px-3 py-2 rounded-full"
+              className="flex flex-row items-center gap-1 bg-emerald-500/40 px-3 py-2 rounded-full"
               activeOpacity={0.8}
               onPress={() => router.push("/(root)/fund")}
             >
-              <Plus size={12} color="#f8f8f880" />
-              <Text className="text-xs text-[#f8f8f880] font-PoppinsMedium">
+              <Plus size={12} color="white" />
+              <Text className="text-xs text-foreground-dark font-PoppinsMedium">
                 Fund
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
-              className="flex flex-row items-center gap-1 bg-emerald-500/50 px-3 py-2 rounded-full"
+              className="flex flex-row items-center gap-1 bg-emerald-500/40 px-3 py-2 rounded-full"
               activeOpacity={0.8}
             >
-              <History size={12} color="#f8f8f880" />
-              <Text className="text-xs text-[#f8f8f880] font-PoppinsMedium">
+              <History size={12} color="white" />
+              <Text className="text-xs text-foreground-dark font-PoppinsMedium">
                 History
               </Text>
             </TouchableOpacity>
@@ -142,34 +213,29 @@ const HomeScreen = () => {
 
         <View className="mt-4">
           <TodoCard
-            icon="key"
-            title="Set transaction PIN"
-            description="Secure your account with a transaction PIN"
+            icon="gift"
+            title="Claim registration bonus"
+            description="New users get a 500NGN bonus"
             isDarkMode={isDarkMode}
             onPress={() => {}}
           />
         </View>
 
         <View className="mt-4">
-          <View className="w-full bg-white dark:bg-background-dark rounded flex-row justify-center items-center flex-wrap px-6 py-4 gap-y-8 gap-x-12">
+          <View className="w-full bg-background-dark-100 rounded flex flex-col justify-center items-center flex-wrap px-5 gap-y-5 gap-x-8 h-48">
             {services.map(({ title, icon }, index) => (
               <TouchableOpacity
                 key={index}
-                className="flex flex-col items-center gap-2"
+                className="flex flex-col items-center gap-1.5 w-18"
                 activeOpacity={0.8}
-                onPress={() =>
-                  router.push({
-                    pathname: "/(root)/services",
-                    params: { serviceId: title.toLowerCase() },
-                  })
-                }
               >
-                <Ionicons
-                  name={icon as any}
-                  size={20}
-                  color={isDarkMode ? "white" : "black"}
-                />
-                <Text className="font-PoppinsMedium text-foreground dark:text-primary-foreground capitalize">
+                <View className="bg-foreground-muted-dark/10 p-3 rounded-full">
+                  <Ionicons name={icon as any} size={20} color="white" />
+                </View>
+                <Text
+                  className="font-PoppinsMedium text-foreground-muted-dark text-xs capitalize"
+                  numberOfLines={1}
+                >
                   {title}
                 </Text>
               </TouchableOpacity>
@@ -177,17 +243,99 @@ const HomeScreen = () => {
           </View>
         </View>
 
-        <View className="mt-4">
-          <TodoCard
-            icon="gift"
-            title="Claim referral bonus"
-            description="Enter invitation code to claim bonus."
-            isDarkMode={isDarkMode}
-            onPress={() => {}}
-          />
+        <View className="bg-brand/20 p-4 rounded border border-brand mt-4">
+          <View className="flex-row items-center mb-2">
+            <View className="flex-row items-center gap-1">
+              <Sparkles size={14} color="white" />
+              <Text className="font-PoppinsMedium text-foreground-dark mt-1">
+                AI Insight
+              </Text>
+            </View>
+          </View>
+          <Text className="text-foreground-muted-dark text-[12px] font-PoppinsRegular">
+            You spent{" "}
+            <Text style={{ color: "#6ee7b7", fontFamily: "PoppinsMedium" }}>
+              ₦19,800
+            </Text>{" "}
+            in May — your highest month. Data purchases make up{" "}
+            <Text style={{ color: "#6ee7b7", fontFamily: "PoppinsMedium" }}>
+              28%
+            </Text>{" "}
+            of your spend. A data bundle plan could save you up to{" "}
+            <Text style={{ color: "#6ee7b7", fontFamily: "PoppinsMedium" }}>
+              ₦2,400/month
+            </Text>
+            .
+          </Text>
         </View>
 
-        {/* <View className="mt-4">
+        <View className="mt-4 gap-3">
+          {/* Spending Trend - Line Chart */}
+          <View className="bg-background-dark-100 rounded p-4">
+            <View className="flex-row justify-between items-center mb-1">
+              <Text className="text-sm font-PoppinsMedium text-foreground-dark">
+                Spending Trend
+              </Text>
+              <Text className="text-[10px] font-PoppinsRegular text-foreground-muted-dark">
+                Last 7 months
+              </Text>
+            </View>
+            <Text className="text-xs font-PoppinsRegular text-foreground-muted-dark mb-2">
+              ₦
+              {SPENDING_LINE_DATA.reduce(
+                (s, d) => s + d.value,
+                0,
+              ).toLocaleString()}{" "}
+              total
+            </Text>
+            <LineChart data={SPENDING_LINE_DATA} />
+          </View>
+
+          <View className="bg-background-dark-100 rounded p-4">
+            <View className="flex-row justify-between items-center mb-6">
+              <Text className="text-sm font-PoppinsMedium text-foreground-dark">
+                Spending Breakdown
+              </Text>
+              <Text className="text-[10px] font-PoppinsRegular text-foreground-muted-dark">
+                This month
+              </Text>
+            </View>
+            <PieChart data={PIE_DATA} />
+          </View>
+        </View>
+
+        {/* ── Transaction History @start ────────────────────────────────────── */}
+        <View className="mt-4 bg-background-dark-100 rounded p-4">
+          <View className="flex-row justify-between items-center mb-2">
+            <Text className="text-sm font-PoppinsMedium text-foreground-dark">
+              Recent Transactions
+            </Text>
+            <TouchableOpacity
+              activeOpacity={0.7}
+              className="flex-row items-center gap-0.5"
+              onPress={() => {}}
+            >
+              <Text className="text-xs font-PoppinsMedium text-foreground-muted-dark">
+                See all
+              </Text>
+              <ChevronRight size={12} color="#6b7280" />
+            </TouchableOpacity>
+          </View>
+
+          <View className="mt-1">
+            {RECENT_TRANSACTIONS.map((txn, index) => (
+              <React.Fragment key={txn.id}>
+                <TransactionRow txn={txn} />
+                {index < RECENT_TRANSACTIONS.length - 1 && (
+                  <View className="h-px bg-border/30" />
+                )}
+              </React.Fragment>
+            ))}
+          </View>
+        </View>
+        {/* ── Transaction History @end ──────────────────────────────────────── */}
+
+        <View className="mt-4">
           <PromoSlider
             images={[
               {
@@ -204,7 +352,7 @@ const HomeScreen = () => {
               },
             ]}
           />
-        </View> */}
+        </View>
       </ScrollView>
     </SafeAreaView>
   );

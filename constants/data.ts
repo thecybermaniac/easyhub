@@ -8,16 +8,32 @@ export const services = [
     icon: "call-outline",
   },
   {
+    title: "betting",
+    icon: "football",
+  },
+  {
     title: "data",
     icon: "wifi-outline",
   },
   {
-    title: "power",
+    title: "education",
+    icon: "book-outline",
+  },
+  {
+    title: "cable TV",
+    icon: "tv-outline",
+  },
+  {
+    title: "artime2cash",
+    icon: "sync",
+  },
+  {
+    title: "electricity",
     icon: "bulb-outline",
   },
   {
-    title: "TV",
-    icon: "tv-outline",
+    title: "internet",
+    icon: "globe",
   },
 ];
 
@@ -155,3 +171,6 @@ export const settingsCategories = [
     icon: Ban,
   },
 ];
+
+// The key used to persist the card authorization in SecureStore
+export const CARD_AUTH_STORE_KEY = "easyhub_card_authorization";
