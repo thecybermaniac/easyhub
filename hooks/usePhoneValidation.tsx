@@ -3,9 +3,9 @@ import { CarrierInfo } from "@/types/type";
 import axios from "axios";
 import { useEffect, useState } from "react";
 
-const usePhoneValidation = () => {
+const usePhoneValidation = (defaultValue: string | undefined) => {
   const { user } = useUserStore();
-  const [phoneNumber, setPhoneNumber] = useState("07076797239");
+  const [phoneNumber, setPhoneNumber] = useState(defaultValue ?? "");
   const [carrierInfo, setCarrierInfo] = useState<CarrierInfo | null>(null);
   const [isValidating, setIsValidating] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);

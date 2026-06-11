@@ -1,7 +1,7 @@
 import LineChart from "@/components/charts/LineChart";
 import PieChart from "@/components/charts/PieChart";
 import { PromoSlider } from "@/components/PromoSlider";
-import TodoCard from "@/components/TodoCard";
+import TodoSlider from "@/components/TodoSlider";
 import TransactionRow from "@/components/TransactionRow";
 import { images } from "@/constants";
 import { services } from "@/constants/data";
@@ -74,6 +74,33 @@ const RECENT_TRANSACTIONS = [
   },
 ];
 
+const TODOS = [
+  {
+    id: "todo_001",
+    icon: "gift",
+    title: "Claim registration bonus",
+    description: "New users get a 500 NGN bonus",
+    buttonLabel: "claim",
+    onPress: () => {},
+  },
+  {
+    id: "todo_002",
+    icon: "shield-checkmark",
+    title: "Secure your account",
+    description: "Set up a transaction PIN",
+    buttonLabel: "go",
+    onPress: () => {},
+  },
+  {
+    id: "todo_003",
+    icon: "person-add",
+    title: "Refer a friend",
+    description: "Earn 200 NGN per referral",
+    buttonLabel: "go",
+    onPress: () => {},
+  },
+];
+
 const HomeScreen = () => {
   const { user, setUser } = useUserStore();
   const [showBalance, setShowBalance] = useState(
@@ -139,12 +166,10 @@ const HomeScreen = () => {
             </Text>
           </View>
         </View>
-        <View className="flex flex-row items-center gap-4">
-          <TouchableOpacity activeOpacity={0.8} className="relative">
-            <Bell color={isDarkMode ? "white" : "black"} size={20} />
-            <View className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-red-500 flex items-center justify-center" />
-          </TouchableOpacity>
-        </View>
+        <TouchableOpacity activeOpacity={0.8} className="relative">
+          <Bell color={isDarkMode ? "white" : "black"} size={20} />
+          <View className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-red-500 flex items-center justify-center" />
+        </TouchableOpacity>
       </View>
 
       <ScrollView className="h-full px-4">
@@ -180,9 +205,9 @@ const HomeScreen = () => {
             </View>
             <TouchableOpacity onPress={balanceToggle} activeOpacity={0.8}>
               {showBalance ? (
-                <EyeOff size={20} color="#f8f8f880" />
-              ) : (
                 <Eye size={20} color="#f8f8f880" />
+              ) : (
+                <EyeOff size={20} color="#f8f8f880" />
               )}
             </TouchableOpacity>
           </View>
@@ -212,13 +237,7 @@ const HomeScreen = () => {
         {/* Balance Card @end */}
 
         <View className="mt-4">
-          <TodoCard
-            icon="gift"
-            title="Claim registration bonus"
-            description="New users get a 500NGN bonus"
-            isDarkMode={isDarkMode}
-            onPress={() => {}}
-          />
+          <TodoSlider todos={TODOS} autoPlayInterval={4000} />
         </View>
 
         <View className="mt-4">
@@ -228,6 +247,9 @@ const HomeScreen = () => {
                 key={index}
                 className="flex flex-col items-center gap-1.5 w-18"
                 activeOpacity={0.8}
+                onPress={() =>
+                  router.push(`/services?serviceId=${title.toLowerCase()}`)
+                }
               >
                 <View className="bg-foreground-muted-dark/10 p-3 rounded-full">
                   <Ionicons name={icon as any} size={20} color="white" />

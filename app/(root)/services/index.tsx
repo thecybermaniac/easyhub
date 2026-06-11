@@ -17,9 +17,9 @@ const Services = () => {
       return <DataService />;
     case "betting":
       return <BettingService />;
-    case "tv":
+    case "cable tv":
       return <TVService />;
-    case "power":
+    case "electricity":
       return <PowerService />;
   }
 };

@@ -133,3 +133,26 @@ export function maskEmail(email: string): string {
   const masked = "*".repeat(local.length - 6);
   return `${visible}${masked}@${domain}`;
 }
+
+export const getTier = (tier: string) => {
+  switch (tier) {
+    case "silver":
+      return { label: "Silver", color: "#94a3b8", next: "Gold", nextAt: 5000 };
+    case "gold":
+      return {
+        label: "Gold",
+        color: "#f59e0b",
+        next: "Platinum",
+        nextAt: 10000,
+      };
+    case "platinum":
+      return { label: "Platinum", color: "#06b6d4", next: null, nextAt: null };
+    default:
+      return {
+        label: "Bronze",
+        color: "#b45309",
+        next: "Silver",
+        nextAt: 1000,
+      };
+  }
+};

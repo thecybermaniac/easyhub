@@ -6,13 +6,13 @@ const TodoCard = ({
   icon,
   title,
   description,
-  isDarkMode,
+  buttonLabel = "GO",
   onPress,
 }: {
   icon: string;
   title: string;
   description: string;
-  isDarkMode: boolean;
+  buttonLabel?: string;
   onPress: () => void;
 }) => {
   return (
@@ -34,11 +34,16 @@ const TodoCard = ({
         </View>
       </View>
       <TouchableOpacity
-        className="bg-brand px-4 py-1 rounded-full"
+        className="bg-brand px-4 py-2 rounded-full"
         onPress={onPress}
         activeOpacity={0.8}
       >
-        <Text className="text-foreground-dark font-PoppinsMedium mt-1">GO</Text>
+        <Text
+          className="text-foreground-dark font-PoppinsMedium tracking-wider text-xs uppercase"
+          numberOfLines={1}
+        >
+          {buttonLabel}
+        </Text>
       </TouchableOpacity>
     </View>
   );

@@ -40,7 +40,15 @@ export type CarrierInfo = {
 };
 
 export type ServicesTypes = {
-  serviceId: "airtime" | "data" | "betting" | "tv" | "power";
+  serviceId:
+    | "airtime"
+    | "data"
+    | "betting"
+    | "cable tv"
+    | "electricity"
+    | "education"
+    | "airtime2cash"
+    | "internet";
 };
 
 export type DataVariation = {

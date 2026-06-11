@@ -1,3 +1,4 @@
+import { AlertDialog } from "@/components/AlertDialog";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { ToastContainer } from "@/components/Toast";
 import React, { createContext, useCallback, useRef, useState } from "react";
@@ -21,6 +22,15 @@ export interface ConfirmOptions {
   icon: any;
 }
 
+export interface AlertOptions {
+  title: string;
+  description?: string;
+  okLabel?: string;
+  onOk?: () => void;
+  variant?: "danger" | "default";
+  icon: any;
+}
+
 export interface ToastItem extends ToastOptions {
   id: string;
 }
@@ -28,16 +38,19 @@ export interface ToastItem extends ToastOptions {
 interface ToastContextValue {
   showToast: (opts: ToastOptions) => void;
   showConfirm: (opts: ConfirmOptions) => void;
+  showAlert: (opts: AlertOptions) => void;
 }
 
 export const ToastContext = createContext<ToastContextValue>({
   showToast: () => {},
   showConfirm: () => {},
+  showAlert: () => {},
 });
 
 export const ToastProvider = ({ children }: { children: React.ReactNode }) => {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [confirm, setConfirm] = useState<ConfirmOptions | null>(null);
+  const [alert, setAlert] = useState<AlertOptions | null>(null);
   const idRef = useRef(0);
 
   const showToast = useCallback((opts: ToastOptions) => {
@@ -53,6 +66,10 @@ export const ToastProvider = ({ children }: { children: React.ReactNode }) => {
     setConfirm(opts);
   }, []);
 
+  const showAlert = useCallback((opts: AlertOptions) => {
+    setAlert(opts);
+  }, []);
+
   const handleConfirm = () => {
     confirm?.onConfirm();
     setConfirm(null);
@@ -63,10 +80,15 @@ export const ToastProvider = ({ children }: { children: React.ReactNode }) => {
     setConfirm(null);
   };
 
+  const handleOk = () => {
+    alert?.onOk?.();
+    setAlert(null);
+  };
+
   return (
-    <ToastContext.Provider value={{ showToast, showConfirm }}>
+    <ToastContext.Provider value={{ showToast, showConfirm, showAlert }}>
       {children}
-      <ToastContainer toasts={toasts} onDismiss={() => {}} />
+      <ToastContainer toasts={toasts} onDismiss={dismissToast} />
       {confirm && (
         <ConfirmDialog
           {...confirm}
@@ -74,6 +96,7 @@ export const ToastProvider = ({ children }: { children: React.ReactNode }) => {
           onCancel={handleCancel}
         />
       )}
+      {alert && <AlertDialog {...alert} onOk={handleOk} />}
     </ToastContext.Provider>
   );
 };

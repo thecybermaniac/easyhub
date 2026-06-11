@@ -42,7 +42,8 @@ module.exports = {
         },
         brand: {
           DEFAULT: '#065f46',
-          light: '#166534'
+          light: '#166534',
+          foreground: "#f8f8f880"
         },
         secondary: {
           DEFAULT: 'hsl(var(--secondary))',

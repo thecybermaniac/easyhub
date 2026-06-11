@@ -1,43 +1,22 @@
-import { ToastContext } from "@/constants/toast/ToastContext";
 import usePhoneValidation from "@/hooks/usePhoneValidation";
 import { calculateRewardPoints, cn } from "@/lib/utils";
 import { useUserStore } from "@/store/user-store";
+import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { ArrowLeft } from "lucide-react-native";
-import React, { useContext, useState } from "react";
+import { ArrowLeft, ChevronRight, Plus } from "lucide-react-native";
+import React, { useState } from "react";
 import {
   Keyboard,
   ScrollView,
   Text,
   TouchableOpacity,
-  useColorScheme,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Coupon } from "../CouponModal";
 import CustomButton from "../CustomButton";
 import CustomInput from "../CustomInput";
 import PhoneInputBlock from "../PhoneInputBlock";
 import TodoCard from "../TodoCard";
-
-const AVAILABLE_COUPONS: Coupon[] = [
-  {
-    id: "coupon_1",
-    title: "₦100 Airtime Coupon",
-    description: "Get ₦100 off your next airtime top-up.",
-    discount: 100,
-    badge: "₦100 off",
-    expiry: "Expires Dec 31, 2025",
-  },
-  {
-    id: "coupon_2",
-    title: "New User Bonus",
-    description: "First-time top-up discount for new users.",
-    discount: 50,
-    badge: "₦50 off",
-    expiry: "Expires Jan 15, 2026",
-  },
-];
 
 const PRESET_AMOUNTS = [
   "50",
@@ -51,21 +30,24 @@ const PRESET_AMOUNTS = [
 ];
 
 const AirtimeService = () => {
-  const { user, setUser } = useUserStore();
-  const { showToast } = useContext(ToastContext);
+  const { user } = useUserStore();
   const {
     phoneNumber,
     setPhoneNumber,
     carrierInfo,
     isValidating,
     validationError,
-  } = usePhoneValidation();
+  } = usePhoneValidation(user?.pref_airtime);
   const [amount, setAmount] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const colorScheme = useColorScheme();
-  const isDarkMode = colorScheme === "dark";
-
   const rewardPoints = calculateRewardPoints(Number(amount));
+  const isDisabled =
+    !amount ||
+    !carrierInfo ||
+    Number(user?.balance ?? 0) < Number(amount) ||
+    Number(amount) < 100 ||
+    Number(amount) > 50000 ||
+    isLoading;
 
   const handleSubmit = () => {
     Keyboard.dismiss();
@@ -95,27 +77,27 @@ const AirtimeService = () => {
   };
 
   return (
-    <SafeAreaView className="bg-background dark:bg-background-brandDark flex-1">
+    <SafeAreaView className="bg-background-dark flex-1">
       <ScrollView className="h-full" keyboardShouldPersistTaps="handled">
         {/* Header */}
-        <View className="flex flex-row justify-between items-center p-4 bg-white dark:bg-background-dark">
+        <View className="flex flex-row justify-between items-center p-4 bg-background-dark-100">
           <TouchableOpacity
             activeOpacity={0.8}
             onPress={() => router.back()}
             className="flex flex-row gap-2"
           >
-            <ArrowLeft color={isDarkMode ? "white" : "black"} size={20} />
-            <Text className="font-PoppinsSemiBold dark:text-primary-foreground text-base">
+            <ArrowLeft color="white" size={20} />
+            <Text className="font-PoppinsMedium text-foreground-dark text-base">
               Purchase Airtime
             </Text>
           </TouchableOpacity>
         </View>
         <View className="p-5 gap-4">
           <TodoCard
-            icon="card"
+            icon="ticket"
             title="₦100 Airtime Coupon"
             description="Enjoy more airtime, claim now."
-            isDarkMode={isDarkMode}
+            buttonLabel="claim"
             onPress={() => {}}
           />
           <PhoneInputBlock
@@ -124,44 +106,57 @@ const AirtimeService = () => {
             carrierInfo={carrierInfo}
             isValidating={isValidating}
             validationError={validationError}
-            isDarkMode={isDarkMode}
           />
+          {!user?.pref_airtime && (
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => router.push(`/settings?id=services`)}
+              className="bg-background-dark-100 p-2 rounded flex-row items-center justify-between -mt-2 mb-1"
+            >
+              <View className="flex-row items-center gap-1">
+                <Plus size={12} color="#9ca3af" />
+                <Text className="text-foreground-dark text-xs font-PoppinsRegular">
+                  Set Primary Number
+                </Text>
+              </View>
+              <ChevronRight size={12} color="#9ca3af" />
+            </TouchableOpacity>
+          )}
 
           <View className="gap-2">
             <CustomInput
               label="Amount"
-              placeholder="0.00"
+              placeholder="Enter purchase amount"
               value={amount}
               onChangeText={(text) => handleAmountChange(text)}
               keyboardType="number-pad"
               amountField
             />
 
-            <Text className="text-xs font-PoppinsMedium text-foregroundMuted dark:text-primary-foregroundMuted">
-              Minimum top-up amount is ₦50 and max amount is ₦50,000
-            </Text>
+            <View className="flex-row items-center gap-1">
+              <Ionicons name="information-circle" size={14} color="#9ca3af" />
+              <Text className="text-xs font-PoppinsRegular text-foreground-muted-dark">
+                Airtime amount starts from ₦100 and ends at ₦50,000
+              </Text>
+            </View>
           </View>
 
-          <View className="flex-row flex-wrap justify-between gap-2 mt-2">
+          <View className="flex-row flex-wrap justify-between gap-2 mt-2 mb-4">
             {PRESET_AMOUNTS.map((amt) => (
               <TouchableOpacity
                 key={amt}
                 activeOpacity={0.75}
                 onPress={() => setAmount(amt)}
                 className={`py-2 w-20 rounded-full items-center border ${
-                  amount === amt
-                    ? "bg-brand/50 dark:bg-brand/20 border-brand"
-                    : "border-border dark:border-gray-700"
+                  amount === amt ? "bg-brand/20 border-brand" : "border-border"
                 }`}
               >
                 <Text
                   className={cn(
-                    "text-sm font-RobotoMedium",
+                    "text-xs font-RobotoMedium",
                     amount === amt
                       ? "text-white"
-                      : isDarkMode
-                        ? "text-gray-500"
-                        : "text-foregroundMuted",
+                      : "text-foreground-muted-dark",
                   )}
                 >
                   ₦{Number(amt).toLocaleString()}
@@ -171,23 +166,8 @@ const AirtimeService = () => {
           </View>
 
           <CustomButton
-            label={
-              isLoading
-                ? "Processing..."
-                : amount
-                  ? `Pay ₦${Number(amount).toLocaleString()}`
-                  : "Pay"
-            }
-            containerClassName="bg-brand rounded"
-            textClassName="text-white"
-            disabled={
-              !amount ||
-              isLoading ||
-              !carrierInfo ||
-              Number(amount) < 50 ||
-              Number(amount) > 50000 ||
-              Number(user?.balance) < Number(amount)
-            }
+            label={isLoading ? "Processing..." : "Purchase"}
+            disabled={isDisabled}
             onPress={handleSubmit}
           />
         </View>

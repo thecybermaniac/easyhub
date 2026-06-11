@@ -3,14 +3,14 @@ import CustomButton from "@/components/CustomButton";
 import PinBottomSheet from "@/components/PinBottomSheet";
 import { AVAILABLE_COUPONS } from "@/constants/data";
 import { ToastContext } from "@/constants/toast/ToastContext";
-import { appwriteConfig, db } from "@/lib/appwrite/config";
+import { fetchAPI } from "@/lib/fetch";
 import {
   handleAirtimePurchase,
   handleDataPurchase,
   handlePowerPurchase,
   handleTvPurchase,
 } from "@/lib/functions";
-import { calculateDiscount, cn } from "@/lib/utils";
+import { calculateDiscount, cn, verifyPin } from "@/lib/utils";
 import { useUserStore } from "@/store/user-store";
 import { Ionicons } from "@expo/vector-icons";
 import BottomSheet from "@gorhom/bottom-sheet";
@@ -170,7 +170,7 @@ const GLOBAL_ROWS: SummaryRow[] = [{ type: "points-earned" }];
 
 export default function ServiceSummaryScreen() {
   const { user, setUser } = useUserStore();
-  const { showToast } = useContext(ToastContext);
+  const { showToast, showAlert } = useContext(ToastContext);
   const [usePoints, setUsePoints] = useState(false);
   const { summaryData } = useLocalSearchParams();
   const summary: PaymentSummary = JSON.parse(summaryData as string);
@@ -178,6 +178,8 @@ export default function ServiceSummaryScreen() {
   const [selectedCoupon, setSelectedCoupon] = useState<Coupon | null>(null);
 
   const sheetRef = useRef<BottomSheet>(null);
+  const attemptsRef = useRef(0);
+  const MAX_ATTEMPTS = 4;
 
   const openPinSheet = () => {
     sheetRef.current?.expand();
@@ -204,10 +206,51 @@ export default function ServiceSummaryScreen() {
 
   const handleCompletePurchase = async (pin: string) => {
     try {
+      const userResponse = await fetchAPI(`/api/db/get-user?id=${user?.id}`, {
+        method: "GET",
+        headers: {
+          "Content-Type": "application/json",
+        },
+      });
+
+      if (userResponse.user) {
+        const validPin = await verifyPin(pin, userResponse);
+
+        if (!validPin) {
+          attemptsRef.current += 1;
+          const remaining = MAX_ATTEMPTS - attemptsRef.current;
+
+          if (attemptsRef.current >= MAX_ATTEMPTS) {
+            sheetRef.current?.close();
+            console.log("Max PIN attempts reached — handle lockout here");
+            showAlert({
+              title: "Account Temporarily Locked",
+              description:
+                "You have exceeded the maximum number of PIN attempts. Please try again later.",
+              icon: "lock-closed",
+              variant: "danger",
+            });
+            return;
+          }
+
+          showAlert({
+            title: "Incorrect PIN",
+            description: `${remaining} attempt${remaining === 1 ? "" : "s"} remaining.`,
+            icon: "key-outline",
+            variant: "danger",
+          });
+          return;
+        }
+      } else {
+        throw new Error("User not found");
+      }
+
+      // Reset attempts on success
+      attemptsRef.current = 0;
+
       const handler = SERVICE_HANDLERS[summary.service];
       const { successMessage, statusParams } = await handler();
 
-      // ── Deduct balance (shared across all services) ──────────────────
       const currentBalance = parseFloat(user?.balance ?? "0");
       const discount = calculateDiscount(
         summary.amount,
@@ -217,11 +260,15 @@ export default function ServiceSummaryScreen() {
       );
       const newBalance = currentBalance - discount;
 
-      await db.updateRow({
-        databaseId: appwriteConfig.dbId,
-        tableId: "users",
-        rowId: user!.$id,
-        data: { balance: newBalance.toString() },
+      await fetchAPI("/api/db/update-user", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          id: user?.id,
+          balance: newBalance.toString(),
+        }),
       });
 
       setUser((prev) =>
@@ -240,8 +287,7 @@ export default function ServiceSummaryScreen() {
     } catch (err: any) {
       showToast({
         type: "error",
-        title: "Purchase failed",
-        description: err.message ?? "Something went wrong. Please try again.",
+        message: err.message ?? "Something went wrong. Please try again.",
         duration: 8000,
       });
     }
@@ -287,7 +333,7 @@ export default function ServiceSummaryScreen() {
       if (row.type === "points-earned") {
         content = (
           <View className="flex-row justify-between items-center py-[11px]">
-            <Text className="text-[13px] font-PoppinsMedium text-foregroundMuted dark:text-primary-foregroundMuted">
+            <Text className="text-[13px] font-PoppinsMedium text-foreground-muted-dark dark:text-primary-foregroundMuted">
               Points to Earn
             </Text>
 
@@ -310,22 +356,22 @@ export default function ServiceSummaryScreen() {
   };
 
   return (
-    <SafeAreaView className="bg-background-brandDark">
+    <SafeAreaView className="bg-background-dark">
       <ScrollView
         contentContainerStyle={{ height: "100%", gap: 4, padding: 20 }}
       >
-        <Text className="text-primary-foreground font-PoppinsSemiBold text-lg text-center mb-4">
+        <Text className="text-foreground-dark font-PoppinsSemiBold text-lg text-center mb-4">
           Purchase Summary
         </Text>
-        <View className="rounded bg-background-dark px-4 py-1">
+        <View className="rounded bg-background-dark-100 px-4 py-1">
           {renderSummaryRows()}
         </View>
-        <View className="flex-row justify-between items-center mt-4 bg-background-dark p-3 rounded">
+        <View className="flex-row justify-between items-center mt-4 bg-background-dark-100 p-3 rounded">
           <View className="">
-            <Text className="text-primary-foreground font-PoppinsMedium">
+            <Text className="text-foreground-dark font-PoppinsMedium">
               Use Loyalty Points
             </Text>
-            <Text className="text-primary-foregroundMuted text-xs font-PoppinsRegular leading-3">
+            <Text className="text-foreground-muted-dark text-xs font-PoppinsRegular leading-3">
               {summary.pointsBalance} Available
             </Text>
           </View>
@@ -341,23 +387,23 @@ export default function ServiceSummaryScreen() {
           />
         </View>
         <View className="mt-4">
-          <Text className="font-PoppinsMedium text-primary dark:text-white mb-1">
+          <Text className="font-PoppinsMedium text-foreground-dark mb-1">
             Apply Coupon
           </Text>
           <TouchableOpacity
             activeOpacity={0.8}
-            className="flex flex-row justify-between items-center bg-white dark:bg-background-dark p-4 rounded"
+            className="flex flex-row justify-between items-center bg-background-dark-100 p-4 rounded"
             onPress={() => setCouponModalVisible(true)}
           >
             <View className="flex flex-row gap-4 items-center">
               <Ionicons
                 name="ticket"
                 size={20}
-                color="#f8f8f880"
+                color="#9ca3af"
                 className="bg-foregroundMuted/10 dark:bg-primary-foregroundMuted/5 p-2 rounded-full"
               />
               <View>
-                <Text className="dark:text-primary-foreground capitalize font-PoppinsMedium text-sm">
+                <Text className="text-foreground-dark capitalize font-PoppinsMedium text-sm">
                   {selectedCoupon
                     ? selectedCoupon.title
                     : `${AVAILABLE_COUPONS.length} Active`}
@@ -365,7 +411,9 @@ export default function ServiceSummaryScreen() {
                 <Text
                   className={cn(
                     "text-xs font-PoppinsRegular",
-                    selectedCoupon ? "text-brand" : "text-foregroundMuted",
+                    selectedCoupon
+                      ? "text-brand"
+                      : "text-foreground-muted-dark",
                   )}
                 >
                   {selectedCoupon
@@ -374,11 +422,11 @@ export default function ServiceSummaryScreen() {
                 </Text>
               </View>
             </View>
-            <ChevronDown color="#595F67" size={20} />
+            <ChevronDown color="#9ca3af" size={20} />
           </TouchableOpacity>
         </View>
         <View className="mt-4 flex-row justify-between items-end border-b border-background-dark pb-2">
-          <Text className="text-primary-foregroundMuted text-base font-PoppinsMedium">
+          <Text className="text-foreground-muted-dark text-base font-PoppinsMedium">
             Subtotal:
           </Text>
           <View className="flex-row items-center gap-1">
@@ -389,11 +437,11 @@ export default function ServiceSummaryScreen() {
                 usePoints,
                 selectedCoupon?.discount,
               ) && (
-              <Text className="text-primary-foregroundMuted font-PoppinsMedium line-through text-xs">
+              <Text className="text-foreground-muted-dark font-RobotoMedium line-through text-xs">
                 ₦{Number(summary.amount).toLocaleString()}
               </Text>
             )}
-            <Text className="text-primary-foreground text-base font-PoppinsBold">
+            <Text className="text-foreground-dark text-base font-RobotoBold tracking-wider">
               ₦
               {calculateDiscount(
                 summary.amount,
@@ -411,7 +459,7 @@ export default function ServiceSummaryScreen() {
             className="bg-transparent flex-row justify-center items-center h-12"
             onPress={() => router.back()}
           >
-            <Text className="text-primary-foregroundMuted font-PoppinsMedium">
+            <Text className="text-foreground-muted-dark font-PoppinsMedium">
               Cancel
             </Text>
           </TouchableOpacity>
@@ -450,7 +498,7 @@ const Row = ({
   amount?: boolean;
 }) => (
   <View className="flex-row justify-between items-center py-[11px]">
-    <Text className="text-[13px] font-PoppinsMedium text-foregroundMuted dark:text-primary-foregroundMuted">
+    <Text className="text-[13px] font-PoppinsMedium text-foreground-muted-dark dark:text-primary-foregroundMuted">
       {label}
     </Text>
 
@@ -463,7 +511,7 @@ const Row = ({
           ? "font-PoppinsSemiBold text-[14px] text-brand"
           : accent
             ? "text-[13px] text-brand font-PoppinsSemiBold"
-            : "text-[13px] text-foreground dark:text-primary-foreground",
+            : "text-[13px] text-foreground-dark",
       ].join(" ")}
     >
       {amount ? Number(value).toLocaleString() : value}
@@ -472,6 +520,4 @@ const Row = ({
   </View>
 );
 
-export const Divider = () => (
-  <View className="h-px bg-border dark:bg-primary-foregroundMuted/5" />
-);
+export const Divider = () => <View className="h-px bg-border/10" />;

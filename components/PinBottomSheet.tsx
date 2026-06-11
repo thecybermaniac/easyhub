@@ -1,16 +1,16 @@
 import BottomSheet, {
-    BottomSheetBackdrop,
-    BottomSheetBackdropProps,
-    BottomSheetView,
+  BottomSheetBackdrop,
+  BottomSheetBackdropProps,
+  BottomSheetView,
 } from "@gorhom/bottom-sheet";
 import { X } from "lucide-react-native";
 import React, { forwardRef, useCallback, useState } from "react";
 import {
-    Keyboard,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  Keyboard,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import CustomButton from "./CustomButton";
 import { OTPInput } from "./OTPInput";
@@ -78,7 +78,7 @@ const PinBottomSheet = forwardRef<BottomSheet, AppBottomSheetProps>(
       <BottomSheet
         ref={ref}
         index={-1}
-        snapPoints={[530]}
+        snapPoints={[420]}
         enableDynamicSizing={false}
         enablePanDownToClose
         backdropComponent={renderBackdrop}
@@ -88,18 +88,18 @@ const PinBottomSheet = forwardRef<BottomSheet, AppBottomSheetProps>(
       >
         <BottomSheetView style={styles.content}>
           <View className="px-8 pt-2 pb-6 gap-4">
-            <Text className="text-[17px] font-PoppinsSemiBold text-center text-foreground dark:text-primary-foreground">
+            <Text className="text-base font-PoppinsSemiBold text-center text-foreground-dark">
               Enter Transaction PIN
             </Text>
 
-            <Text className="text-[13px] font-PoppinsMedium text-center text-foregroundMuted dark:text-primary-foregroundMuted">
+            <Text className="text-xs font-PoppinsMedium text-center text-foreground-muted-dark">
               Enter your 4-digit PIN to complete payment
             </Text>
 
             <OTPInput
               key={otpKey}
               length={4}
-              containerClassName="justify-center gap-5"
+              containerClassName="justify-center gap-2 mt-5"
               onChange={(code) => setPin(code)}
               secureTextEntry
               autoFocus={isOpen}
@@ -111,7 +111,7 @@ const PinBottomSheet = forwardRef<BottomSheet, AppBottomSheetProps>(
               </Text>
             )}
 
-            <View className="mt-10">
+            <View className="mt-4">
               <CustomButton
                 disabled={pin.length < 4 || isLoading}
                 label={isLoading ? "Processing..." : "Complete Payment"}

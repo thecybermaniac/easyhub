@@ -5,12 +5,12 @@ import { router, useLocalSearchParams } from "expo-router";
 import { Check, X } from "lucide-react-native";
 import React, { useEffect, useRef } from "react";
 import {
-    Animated,
-    ScrollView,
-    Text,
-    TouchableOpacity,
-    useColorScheme,
-    View,
+  Animated,
+  ScrollView,
+  Text,
+  TouchableOpacity,
+  useColorScheme,
+  View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 

@@ -1,6 +1,13 @@
 import { Coupon } from "@/components/CouponModal";
 import { ElectricityProvider } from "@/components/ElectricitySheet";
-import { Ban, Lock, Network, User } from "lucide-react-native";
+import {
+  Ban,
+  Bell,
+  History,
+  Lock,
+  Network,
+  User
+} from "lucide-react-native";
 
 export const services = [
   {
@@ -153,10 +160,23 @@ export const settingsCategories = [
     icon: User,
   },
   {
+    id: "transactions",
+    title: "transaction history",
+    description: "View all your transactions and get account statement",
+    icon: History,
+  },
+  {
     id: "services",
     title: "service preferences",
     description: "Set a primary account for each service",
     icon: Network,
+  },
+  {
+    id: "notifications",
+    title: "Notifications",
+    description:
+      "Set service reminders and manage the types of notifications you recieve from us",
+    icon: Bell,
   },
   {
     id: "security",
@@ -172,5 +192,4 @@ export const settingsCategories = [
   },
 ];
 
-// The key used to persist the card authorization in SecureStore
 export const CARD_AUTH_STORE_KEY = "easyhub_card_authorization";

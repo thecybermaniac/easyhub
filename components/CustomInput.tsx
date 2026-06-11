@@ -1,8 +1,9 @@
-import { cn } from "@/lib/utils";
+import { cn, getCarrierLogo } from "@/lib/utils";
 import { CarrierInfo } from "@/types/type";
 import { Eye, EyeOff } from "lucide-react-native";
 import React, { useState } from "react";
 import {
+  Image,
   Text,
   TextInput,
   TextInputProps,
@@ -31,6 +32,7 @@ const CustomInput = ({
   secureTextEntry = false,
   maxLength,
   amountField,
+  carrierInfo,
   onChangeText,
   onFocus,
   onBlur,
@@ -41,6 +43,7 @@ const CustomInput = ({
   const isDarkMode = colorScheme === "dark";
   const [focus, setFocus] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const carrierLogo = getCarrierLogo(carrierInfo?.carrier ?? "");
 
   return (
     <View>
@@ -62,7 +65,7 @@ const CustomInput = ({
           focus ? "border-brand" : "border-border",
         )}
       >
-        {Icon && !amountField && (
+        {Icon && !amountField && !carrierInfo && (
           <>
             <Icon size={22} color={focus ? "#065f46" : "#4b5563"} />
             <Separator orientation="vertical" className="h-6 mx-2" />
@@ -79,7 +82,21 @@ const CustomInput = ({
             >
               ₦
             </Text>
-            <Separator orientation="vertical" className="h-6 mx-2" />
+            <Separator orientation="vertical" className="h-6 mx-2.5 w-px" />
+          </>
+        )}
+
+        {carrierInfo && (
+          <>
+            <View className="w-7 h-7">
+              <Image
+                source={carrierLogo}
+                resizeMethod="resize"
+                resizeMode="cover"
+                className="w-full h-full rounded-full"
+              />
+            </View>
+            <Separator orientation="vertical" className="h-6 mx-1 w-px" />
           </>
         )}
 
