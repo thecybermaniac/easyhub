@@ -130,8 +130,8 @@ export default function PaymentStatusScreen() {
           {/* Amount — only for deposit success */}
           {isSuccess && (
             <View className="relative mt-8 py-6 items-center">
-              <View className="absolute left-[-15] top-8 w-8 h-8 rounded-full bg-[#F5EFE6] dark:bg-[#0F1117]" />
-              <View className="absolute right-[-15] top-8 w-8 h-8 rounded-full bg-[#F5EFE6] dark:bg-[#0F1117]" />
+              <View className="absolute left-[-15] top-8 w-8 h-8 rounded-full bg-background-dark" />
+              <View className="absolute right-[-15] top-8 w-8 h-8 rounded-full bg-background-dark" />
               <Text className="text-foregroundMuted dark:text-primary-foregroundMuted font-PoppinsMedium text-xs uppercase tracking-widest mb-1">
                 Total Amount
               </Text>
@@ -187,14 +187,14 @@ export default function PaymentStatusScreen() {
                 <Text className="text-black dark:text-white font-PoppinsSemiBold text-sm capitalize">
                   {txTitle}
                 </Text>
-                <Text className="text-foregroundMuted dark:text-primary-foregroundMuted text-xs font-PoppinsRegular mt-1 capitalize">
+                <Text className="text-foreground-muted-dark -mx-1 text-xs font-PoppinsRegular mt-1 capitalize">
                   {txSubtitle}
                 </Text>
               </View>
             </View>
 
             <CustomButton
-              label="Done"
+              label="Complete"
               containerClassName="mt-8 rounded bg-brand"
               textClassName="text-white"
               onPress={() => router.push("/(root)/(tabs)")}

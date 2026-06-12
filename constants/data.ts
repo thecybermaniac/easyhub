@@ -1,13 +1,6 @@
 import { Coupon } from "@/components/CouponModal";
 import { ElectricityProvider } from "@/components/ElectricitySheet";
-import {
-  Ban,
-  Bell,
-  History,
-  Lock,
-  Network,
-  User
-} from "lucide-react-native";
+import { Ban, Bell, History, Lock, Network, User } from "lucide-react-native";
 
 export const services = [
   {
@@ -31,7 +24,7 @@ export const services = [
     icon: "tv-outline",
   },
   {
-    title: "artime2cash",
+    title: "airtime2cash",
     icon: "sync",
   },
   {
@@ -193,3 +186,17 @@ export const settingsCategories = [
 ];
 
 export const CARD_AUTH_STORE_KEY = "easyhub_card_authorization";
+
+export const testData = [
+  {
+    id: 1,
+    variation_id: 1,
+    bundle_name: "1.5GB Daily Plan",
+    service_id: "mtn",
+    validity: "1 Day",
+    price: 800,
+    sale_price: 750,
+    source_id: "vtu.ng",
+    category: "daily",
+  },
+];

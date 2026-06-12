@@ -21,7 +21,6 @@ declare interface User {
   settings: {
     showBalance: boolean;
   };
-  $updatedAt: string;
   pref_airtime?: string;
   pref_data?: string;
   pref_tv?: string;
@@ -49,19 +48,6 @@ export type ServicesTypes = {
     | "education"
     | "airtime2cash"
     | "internet";
-};
-
-export type DataVariation = {
-  variation_id: number;
-  bundle_name: string;
-  service_id: "mtn" | "airtel" | "glo" | "9mobile";
-  validity: string;
-  price: number;
-  source_id: string;
-  sale_price: number;
-  category: "monthly" | "weekly" | "daily";
-  is_hot_deal?: boolean;
-  points: number;
 };
 
 export type TVVariation = {
@@ -92,4 +78,20 @@ export interface StoredCardAuthorization {
   country_code: string;
   account_name: string | null;
   email: string;
+}
+
+export interface DataVariations {
+  id: number;
+  variation_id: number;
+  bundle_name: string;
+  service_id: string;
+  validity: string;
+  category: string;
+  price: string;
+  sale_price: string;
+}
+
+export interface DataVariationsStore {
+  dataVariations: DataVariations[];
+  setDataVariations: (dataVariations: DataVariations[]) => void;
 }

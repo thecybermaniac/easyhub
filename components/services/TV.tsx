@@ -214,7 +214,7 @@ const TVService = () => {
   };
 
   return (
-    <SafeAreaView className="bg-background dark:bg-background-brandDark flex-1">
+    <SafeAreaView className="bg-background-dark flex-1">
       <ScrollView className="h-full" keyboardShouldPersistTaps="handled">
         {/* Header */}
         <View className="flex flex-row justify-between items-center p-4 bg-white dark:bg-background-dark">

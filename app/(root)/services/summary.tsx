@@ -214,7 +214,10 @@ export default function ServiceSummaryScreen() {
       });
 
       if (userResponse.user) {
-        const validPin = await verifyPin(pin, userResponse);
+        const validPin = await verifyPin(
+          pin,
+          userResponse.user.transaction_pin,
+        );
 
         if (!validPin) {
           attemptsRef.current += 1;
@@ -287,7 +290,7 @@ export default function ServiceSummaryScreen() {
     } catch (err: any) {
       showToast({
         type: "error",
-        message: err.message ?? "Something went wrong. Please try again.",
+        message: "Something went wrong. Please try again.",
         duration: 8000,
       });
     }
