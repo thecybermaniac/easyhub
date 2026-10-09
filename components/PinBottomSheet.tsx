@@ -78,7 +78,7 @@ const PinBottomSheet = forwardRef<BottomSheet, AppBottomSheetProps>(
       <BottomSheet
         ref={ref}
         index={-1}
-        snapPoints={[420]}
+        snapPoints={[500]}
         enableDynamicSizing={false}
         enablePanDownToClose
         backdropComponent={renderBackdrop}
@@ -89,7 +89,7 @@ const PinBottomSheet = forwardRef<BottomSheet, AppBottomSheetProps>(
         <BottomSheetView style={styles.content}>
           <View className="px-8 pt-2 pb-6 gap-4">
             <Text className="text-base font-PoppinsSemiBold text-center text-foreground-dark">
-              Enter Transaction PIN
+              Transaction PIN
             </Text>
 
             <Text className="text-xs font-PoppinsMedium text-center text-foreground-muted-dark">

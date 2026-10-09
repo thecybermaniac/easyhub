@@ -1,6 +1,6 @@
 import CustomButton from "@/components/CustomButton";
 import CustomInput from "@/components/CustomInput";
-import { ToastContext } from "@/constants/toast/ToastContext";
+import { ToastContext } from "@/context/toast/ToastContext";
 import { appwriteConfig, db } from "@/lib/appwrite/config";
 import { saveLoginPreference } from "@/lib/auth";
 import { useUserStore } from "@/store/user-store";

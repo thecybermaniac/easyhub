@@ -129,10 +129,19 @@ export async function verifyPin(
 
 export function maskEmail(email: string): string {
   const [local, domain] = email.split("@");
-  const visible = local.slice(0, 6);
-  const masked = "*".repeat(local.length - 6);
+  const visible = local.slice(0, 3);
+  const masked = "*".repeat(local.length - 8);
   return `${visible}${masked}@${domain}`;
 }
+
+export function maskDateOfBirth(dob: string): string {
+  const [, , day] = dob.split("-");
+  return `****-**-${day}`;
+}
+
+export const getUserName = (name: string | undefined) => {
+  return name?.split(" ")[0];
+};
 
 export const getTier = (tier: string) => {
   switch (tier) {
@@ -156,3 +165,9 @@ export const getTier = (tier: string) => {
       };
   }
 };
+
+export const normalizeNumber = (text: string) => {
+  return text.replace(/[^0-9]/g, "");
+};
+
+export const BASE_URL = process.env.EXPO_PUBLIC_API_URL;

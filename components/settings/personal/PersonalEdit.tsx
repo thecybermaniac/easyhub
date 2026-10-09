@@ -1,7 +1,7 @@
 import CustomButton from "@/components/CustomButton";
 import CustomInput from "@/components/CustomInput";
 import { OTPInput } from "@/components/OTPInput";
-import { ToastContext } from "@/constants/toast/ToastContext";
+import { ToastContext } from "@/context/toast/ToastContext";
 import { appwriteConfig, db } from "@/lib/appwrite/config";
 import { useUserStore } from "@/store/user-store";
 import { useUser } from "@clerk/expo";
@@ -9,12 +9,12 @@ import { router } from "expo-router";
 import { ArrowLeft, Mail, UserCircle } from "lucide-react-native";
 import React, { useContext, useEffect, useRef, useState } from "react";
 import {
-  Animated,
-  Keyboard,
-  ScrollView,
-  Text,
-  TouchableOpacity,
-  View,
+    Animated,
+    Keyboard,
+    ScrollView,
+    Text,
+    TouchableOpacity,
+    View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 

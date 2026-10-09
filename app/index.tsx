@@ -1,49 +1,57 @@
 import SplashLoader from "@/components/Loader";
-import { fetchAPI } from "@/lib/fetch";
+import { useAuth } from "@/context/AuthContext";
 import { useDataVariationsStore } from "@/store/dataVariations-store";
-import { useAuth } from "@clerk/expo";
+import { useNotificationsStore } from "@/store/notifications-store";
+import { useQuickActionsStore } from "@/store/quickAction-store";
 import { Redirect } from "expo-router";
-import React, { useEffect, useState } from "react";
-
-const MIN_SPLASH_MS = 4000;
+import React, { useEffect } from "react";
 
 const Home = () => {
-  const { isSignedIn, isLoaded } = useAuth();
+  const { isAuthenticated, isLoading, token } = useAuth();
   const { setDataVariations } = useDataVariationsStore();
-  const [timerDone, setTimerDone] = useState(false);
+  const { fetchNotifications } = useNotificationsStore();
+  const { fetchTasks } = useQuickActionsStore();
 
+  // ── Preload notifications + quick actions once, right after auth resolves ──
+  // This runs ONCE per cold boot (when isAuthenticated flips true and token
+  // is available). HomeScreen then just READS from the stores below instead
+  // of fetching on every mount/focus.
   useEffect(() => {
-    const startTime = Date.now();
+    if (!isAuthenticated || !token) return;
 
-    const fetchDataVariations = async () => {
-      try {
-        const response = await fetchAPI("/api/db/fetch-data-variants", {
-          method: "GET",
-          headers: {
-            "Content-Type": "application/json",
-          },
-        });
+    fetchNotifications(token);
+    fetchTasks(token);
 
-        if (response.success) {
-          setDataVariations(response.dataVariations);
-        }
-      } catch (error) {
-        console.error("Failed to fetch data variations:", error);
-      } finally {
-        const elapsed = Date.now() - startTime;
-        const remaining = Math.max(MIN_SPLASH_MS - elapsed, 0);
+    //   const fetchDataVariations = async () => {
+    //     try {
+    //       const response = await fetchAPI("/api/db/fetch-data-variants", {
+    //         method: "GET",
+    //         headers: {
+    //           "Content-Type": "application/json",
+    //         },
+    //       });
+    //
+    //       if (response.success) {
+    //         setDataVariations(response.dataVariations);
+    //       }
+    //     } catch (error) {
+    //       console.error("Failed to fetch data variations:", error);
+    //     }
+    //   };
+    //
+    //   fetchDataVariations();
+  }, [isAuthenticated, token, fetchNotifications, fetchTasks]);
 
-        setTimeout(() => {
-          setTimerDone(true);
-        }, remaining);
-      }
-    };
+  // useEffect(() => {
+  //   const clearStorage = async () => {
+  //     await AuthStorage.clearAll();
+  //   };
+  //
+  //   clearStorage();
+  // }, []);
 
-    fetchDataVariations();
-  }, []);
-
-  if (!timerDone || !isLoaded) return <SplashLoader />;
-  if (isSignedIn) return <Redirect href="/(root)/(tabs)" />;
+  if (isLoading) return <SplashLoader />;
+  if (isAuthenticated) return <Redirect href="/(root)/(tabs)" />;
   return <Redirect href="/(auth)/welcome" />;
 };
 

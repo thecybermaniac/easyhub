@@ -1,64 +1,77 @@
 import CustomButton from "@/components/CustomButton";
 import CustomInput from "@/components/CustomInput";
 import { LOGO } from "@/constants";
-import { ToastContext } from "@/constants/toast/ToastContext";
-import {
-  markSessionActive,
-  saveLoginPreference,
-  stampLastActive,
-} from "@/lib/auth";
-import { maskEmail } from "@/lib/utils";
+import { useAuth } from "@/context/AuthContext";
+import { ToastContext } from "@/context/toast/ToastContext";
+import { formatPhoneNumber, normalizeNumber } from "@/lib/utils";
 import { useUserStore } from "@/store/user-store";
-import { useSignIn, useSSO } from "@clerk/expo";
+import * as Device from "expo-device";
 import { router } from "expo-router";
-import { ChevronLeft, LockIcon, MailIcon } from "lucide-react-native";
+import { ChevronLeft, LockIcon, PhoneIcon } from "lucide-react-native";
 import React, { useContext, useState } from "react";
 import {
   Image,
   Keyboard,
+  Platform,
   ScrollView,
   Text,
   TouchableOpacity,
-  useColorScheme,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Circle } from "react-native-svg";
 
+const BASE_URL = process.env.EXPO_PUBLIC_API_URL;
+
 const SignIn = () => {
   const { user } = useUserStore();
-  const { signIn } = useSignIn();
-  const { startSSOFlow } = useSSO();
-  const colorScheme = useColorScheme();
-  const isDarkMode = colorScheme === "dark";
+  const { signIn } = useAuth();
   const { showToast } = useContext(ToastContext);
 
   // If there's a cached user, start in "returning user" mode
-  const [isReturningUser, setIsReturningUser] = useState(!!user);
+  const [isReturningUser, setIsReturningUser] = useState(!!user?.phone);
   const [formData, setFormData] = useState({
-    email: user?.email ?? "",
+    phone: user?.phone ?? "",
     password: "",
   });
   const [isLoading, setIsLoading] = useState(false);
 
-  // ── Shared sign-in finalization ───────────────────────────────────────────
-  async function finalizeSignIn() {
-    if (signIn.status === "complete") {
-      await signIn.finalize({
-        navigate: async ({ session }) => {
-          if (session?.currentTask) {
-            showToast({ type: "error", message: "Sign-in failed." });
-            return;
-          }
-          markSessionActive();
-          await stampLastActive();
-          if (user?.login_preference) {
-            await saveLoginPreference(user.login_preference);
-          }
-          setIsLoading(false);
-          router.replace("/(root)/(tabs)");
-        },
+  // ── Shared login call ─────────────────────────────────────────────────────
+  async function performLogin(phone: string, password: string) {
+    Keyboard.dismiss();
+    setIsLoading(true);
+    try {
+      const res = await fetch(`${BASE_URL}/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          phone,
+          password,
+          device_name: Device.modelName ?? "Unknown Device",
+          platform: Platform.OS,
+        }),
       });
+
+      const raw = await res.text();
+      const data = JSON.parse(raw);
+
+      if (!res.ok) {
+        showToast({
+          type: "error",
+          message: data.error ?? "Invalid credentials",
+        });
+        return;
+      }
+
+      const preference = data.login_preference ?? "remember_me";
+      await signIn(data.token, preference);
+
+      router.replace("/(root)/(tabs)");
+    } catch (err) {
+      console.log(err);
+      showToast({ type: "error", message: "Network error. Please try again." });
+    } finally {
+      setIsLoading(false);
     }
   }
 
@@ -68,61 +81,23 @@ const SignIn = () => {
       showToast({ type: "error", message: "Please enter your password." });
       return;
     }
-    Keyboard.dismiss();
-    setIsLoading(true);
-    try {
-      const { error } = await signIn.password({
-        emailAddress: user!.email,
-        password: formData.password,
-      });
-      if (error) {
-        showToast({ type: "error", message: error.message });
-        setIsLoading(false);
-        return;
-      }
-      await finalizeSignIn();
-    } catch (err: any) {
-      showToast({
-        type: "error",
-        message: err.errors?.[0]?.message ?? err.message,
-      });
-      setIsLoading(false);
-    }
+    await performLogin(user!.phone, formData.password);
   }
 
-  // ── New user: email + password ────────────────────────────────────────────
+  // ── New / switched user: phone + password ────────────────────────────────
   async function handleStandardSignIn() {
-    if (!formData.email || !formData.password) {
+    if (!formData.phone || !formData.password) {
       showToast({
         type: "error",
-        message: "Please enter your email and password.",
+        message: "Please enter your phone number and password.",
       });
       return;
     }
-    Keyboard.dismiss();
-    setIsLoading(true);
-    try {
-      const { error } = await signIn.password({
-        emailAddress: formData.email,
-        password: formData.password,
-      });
-      if (error) {
-        showToast({ type: "error", message: error.message });
-        setIsLoading(false);
-        return;
-      }
-      await finalizeSignIn();
-    } catch (err: any) {
-      showToast({
-        type: "error",
-        message: err.errors?.[0]?.message ?? err.message,
-      });
-      setIsLoading(false);
-    }
+    await performLogin(normalizeNumber(formData.phone), formData.password);
   }
 
   const handleBack = () => {
-    if (user) {
+    if (user?.phone) {
       setIsReturningUser(true);
     } else {
       router.back();
@@ -130,7 +105,7 @@ const SignIn = () => {
   };
 
   // ── Returning user UI ─────────────────────────────────────────────────────
-  if (isReturningUser && user) {
+  if (isReturningUser && user?.phone) {
     return (
       <SafeAreaView className="bg-background-dark h-full">
         <ScrollView keyboardShouldPersistTaps="handled">
@@ -150,15 +125,15 @@ const SignIn = () => {
               ) : (
                 <View className="w-20 h-20 rounded-full bg-border/50 items-center justify-center mb-3">
                   <Text className="text-white text-3xl font-PoppinsSemiBold">
-                    {user.name.charAt(0).toUpperCase()}
+                    {(user.name ?? user.phone).charAt(0).toUpperCase()}
                   </Text>
                 </View>
               )}
               <Text className="text-2xl font-PoppinsSemiBold text-foreground-dark">
-                {user.name}
+                {user.name ?? "Welcome back"}
               </Text>
               <Text className="text-sm font-PoppinsRegular text-foreground-muted-dark mt-1">
-                {maskEmail(user.email)}
+                {formatPhoneNumber(user.phone)}
               </Text>
             </View>
 
@@ -168,9 +143,11 @@ const SignIn = () => {
                 <CustomInput
                   label="Password"
                   value={formData.password}
-                  placeholder="••••••••"
+                  placeholder="••••••"
                   icon={LockIcon}
                   secureTextEntry
+                  keyboardType="number-pad"
+                  maxLength={6}
                   onChangeText={(text) =>
                     setFormData({ ...formData, password: text })
                   }
@@ -203,7 +180,7 @@ const SignIn = () => {
               className="mt-6 mx-auto"
               onPress={() => {
                 setIsReturningUser(false);
-                setFormData({ email: "", password: "" });
+                setFormData({ phone: "", password: "" });
               }}
             >
               <Text className="text-foreground-muted-dark underline font-PoppinsMedium text-sm text-center">
@@ -220,7 +197,6 @@ const SignIn = () => {
   return (
     <View className="bg-background-dark h-full">
       <View className="bg-brand h-24 overflow-hidden">
-        {/* Back button */}
         <TouchableOpacity
           onPress={handleBack}
           className="absolute top-10 left-4 z-10 p-2 bg-gray-600/50 border border-gray-500 rounded-full"
@@ -288,23 +264,26 @@ const SignIn = () => {
           <View className="mt-6">
             <View className="flex flex-col gap-3">
               <CustomInput
-                label="Email"
-                value={formData.email}
-                placeholder="john.doe@example.com"
-                icon={MailIcon}
-                keyboardType="email-address"
+                label="Phone Number"
+                value={formData.phone}
+                placeholder="Enter your phone number"
+                icon={PhoneIcon}
+                keyboardType="number-pad"
                 autoCapitalize="none"
+                maxLength={11}
                 onChangeText={(text) =>
-                  setFormData({ ...formData, email: text })
+                  setFormData({ ...formData, phone: normalizeNumber(text) })
                 }
               />
               <View className="relative">
                 <CustomInput
                   label="Password"
                   value={formData.password}
-                  placeholder="••••••••"
+                  placeholder="••••••"
                   icon={LockIcon}
                   secureTextEntry
+                  keyboardType="number-pad"
+                  maxLength={6}
                   onChangeText={(text) =>
                     setFormData({ ...formData, password: text })
                   }
@@ -316,14 +295,14 @@ const SignIn = () => {
                     router.push("/(auth)/password-reset/forgot-password")
                   }
                 >
-                  <Text className="text-foregroundMuted dark:text-primary-foreground/50 underline font-PoppinsMedium text-sm">
+                  <Text className="text-foreground-muted-dark underline font-PoppinsMedium text-sm">
                     Forgotten Password?
                   </Text>
                 </TouchableOpacity>
               </View>
 
               <CustomButton
-                disabled={!formData.email || !formData.password || isLoading}
+                disabled={!formData.phone || !formData.password || isLoading}
                 onPress={handleStandardSignIn}
                 label={isLoading ? "Signing In..." : "Sign In"}
                 containerClassName="mt-2 bg-[#065f46] rounded"

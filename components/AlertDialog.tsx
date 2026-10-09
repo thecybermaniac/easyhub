@@ -1,4 +1,4 @@
-import { AlertOptions } from "@/constants/toast/ToastContext";
+import { AlertOptions } from "@/context/toast/ToastContext";
 import { cn } from "@/lib/utils";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useEffect, useRef } from "react";

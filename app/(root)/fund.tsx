@@ -1,21 +1,19 @@
 import CustomButton from "@/components/CustomButton";
 import CustomInput from "@/components/CustomInput";
 import { images } from "@/constants";
-import { CARD_AUTH_STORE_KEY } from "@/constants/data";
-import { ToastContext } from "@/constants/toast/ToastContext";
-import { fetchAPI } from "@/lib/fetch";
+import { useAuth } from "@/context/AuthContext";
+import { ToastContext } from "@/context/toast/ToastContext";
+import { useCardStore } from "@/store/card-store";
 import { useUserStore } from "@/store/user-store";
-import { StoredCardAuthorization } from "@/types/type";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import * as SecureStore from "expo-secure-store";
 import {
   ArrowLeft,
   ChevronRight,
   CreditCard,
   Trash2,
 } from "lucide-react-native";
-import React, { useContext, useEffect, useState } from "react";
+import React, { useContext, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Image,
@@ -23,61 +21,78 @@ import {
   ScrollView,
   Text,
   TouchableOpacity,
-  useColorScheme,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+
+const BASE_URL = process.env.EXPO_PUBLIC_API_URL;
 
 type PayMethod = "saved_card" | "checkout";
 
 export default function FundScreen() {
   const { user, setUser } = useUserStore();
+  const {
+    cards,
+    isLoading: cardsLoading,
+    fetchCards,
+    deleteCard,
+  } = useCardStore();
   const { showConfirm } = useContext(ToastContext);
-  const colorScheme = useColorScheme();
-  const isDarkMode = colorScheme === "dark";
+  const { token } = useAuth();
 
-  const [linkedCard, setLinkedCard] = useState<StoredCardAuthorization | null>(
-    null,
-  );
-  const [checkingCard, setCheckingCard] = useState(true);
   const [selectedMethod, setSelectedMethod] = useState<PayMethod>("checkout");
+  const [selectedCardId, setSelectedCardId] = useState<number | null>(null);
 
   const [amount, setAmount] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [isLinkingCard, setIsLinkingCard] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // ─── Load saved card on mount ─────────────────────────────────────────────
+  const formattedBalance = useMemo(() => {
+    const balance = parseFloat(user?.balance ?? "0");
+    return balance.toLocaleString("en-NG", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+  }, [user?.balance]);
+
+  // ─── Load saved cards on mount (persisted store, no refetch unless empty) ─
   useEffect(() => {
-    (async () => {
-      try {
-        const raw = await SecureStore.getItemAsync(CARD_AUTH_STORE_KEY);
-        if (raw) {
-          const parsed: StoredCardAuthorization = JSON.parse(raw);
-          if (parsed.reusable) {
-            setLinkedCard(parsed);
-            setSelectedMethod("saved_card");
-          }
-        }
-      } catch {
-        // treat as no card
-      } finally {
-        setCheckingCard(false);
-      }
-    })();
-  }, []);
+    fetchCards(token!);
+  }, [token]);
+
+  // ─── Default to the default/first saved card once cards are available ────
+  useEffect(() => {
+    if (cards.length === 0) {
+      setSelectedMethod("checkout");
+      setSelectedCardId(null);
+      return;
+    }
+    const defaultCard = cards.find((c) => c.is_default) ?? cards[0];
+    setSelectedCardId((prev) =>
+      prev && cards.some((c) => c.id === prev) ? prev : defaultCard.id,
+    );
+    setSelectedMethod("saved_card");
+  }, [cards]);
+
+  const selectedCard = cards.find((c) => c.id === selectedCardId) ?? null;
 
   // ─── Unlink card ──────────────────────────────────────────────────────────
-  const handleUnlinkCard = () => {
+  const handleUnlinkCard = (cardId: number) => {
+    const card = cards.find((c) => c.id === cardId);
+    if (!card || !user?.id) return;
+
     showConfirm({
       title: "Delete Linked Card",
-      description: `Are you sure you want to delete ${linkedCard?.bank} card ending in ${linkedCard?.last4}? Removing the card will allow you to link another one.`,
+      description: `Are you sure you want to delete ${card.bank} card ending in ${card.last4}? Removing the card will allow you to link another one.`,
       icon: "card",
       variant: "danger",
       confirmLabel: "Delete",
       onConfirm: async () => {
-        await SecureStore.deleteItemAsync(CARD_AUTH_STORE_KEY);
-        setLinkedCard(null);
-        setSelectedMethod("checkout");
+        const success = await deleteCard(token!, card.id);
+        if (!success) {
+          setError("Failed to delete card. Please try again.");
+        }
       },
     });
   };
@@ -91,7 +106,7 @@ export default function FundScreen() {
     setIsLoading(true);
 
     try {
-      if (selectedMethod === "saved_card" && linkedCard) {
+      if (selectedMethod === "saved_card" && selectedCard) {
         await chargeCard();
       } else {
         await initializeCheckout();
@@ -103,14 +118,18 @@ export default function FundScreen() {
 
   // ─── Charge saved card directly ───────────────────────────────────────────
   const chargeCard = async () => {
-    if (!linkedCard) return;
+    if (!selectedCard) return;
+    setIsLoading(true);
 
-    const response = await fetch("/api/paystack/charge", {
+    const response = await fetch(`${BASE_URL}/paystack/charge`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        Authorization: `Bearer ${token}`,
+      },
       body: JSON.stringify({
-        authorization_code: linkedCard.authorization_code,
-        email: linkedCard.email,
+        authorization_code: selectedCard.authorization_code,
         amount: parseFloat(amount),
       }),
     });
@@ -132,28 +151,38 @@ export default function FundScreen() {
 
     if (!result.success) {
       setError(result.message ?? "Charge failed. Please try again.");
+      setIsLoading(false);
       return;
     }
 
     const depositAmount = result.transaction.amount;
-    const newBalance = parseFloat(user?.balance ?? "0") + depositAmount;
 
     // Update DB
-    await fetchAPI("/api/db/update-user", {
-      method: "POST",
+    const res = await fetch(`${BASE_URL}/user/balance`, {
+      method: "PATCH",
       headers: {
         "Content-Type": "application/json",
+        Accept: "application/json",
+        Authorization: `Bearer ${token}`,
       },
       body: JSON.stringify({
-        id: user?.id,
-        balance: newBalance.toString(),
+        amount: Number(depositAmount),
       }),
     });
 
+    const data = await res.json();
+
+    if (!res.ok) {
+      throw new Error(data.error ?? "Something went wrong.");
+    }
+
     // Update local store
+    const newBalance = parseFloat(user?.balance ?? "0") + depositAmount;
     setUser((prev) =>
       prev ? { ...prev, balance: newBalance.toString() } : prev,
     );
+
+    setIsLoading(false);
 
     router.replace({
       pathname: "/paystack/status",
@@ -167,11 +196,14 @@ export default function FundScreen() {
 
   // ─── Open Paystack checkout WebView ──────────────────────────────────────
   const initializeCheckout = async () => {
-    const response = await fetch("/api/paystack/initialize", {
+    const response = await fetch(`${BASE_URL}/paystack/initialize`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        Authorization: `Bearer ${token}`,
+      },
       body: JSON.stringify({
-        email: user?.email,
         amount: parseFloat(amount),
         mode: "deposit",
       }),
@@ -198,14 +230,17 @@ export default function FundScreen() {
   // ─── Link card navigation ─────────────────────────────────────────────────
   const handleLinkCard = async () => {
     setError(null);
-    setIsLoading(true);
+    setIsLinkingCard(true);
 
     try {
-      const response = await fetch("/api/paystack/initialize", {
+      const response = await fetch(`${BASE_URL}/paystack/initialize`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify({
-          email: user?.email,
           amount: 50,
           mode: "card_link",
         }),
@@ -215,6 +250,7 @@ export default function FundScreen() {
 
       if (!result.success) {
         setError(result.message ?? "Failed to start card linking.");
+        setIsLinkingCard(false);
         return;
       }
 
@@ -230,7 +266,7 @@ export default function FundScreen() {
     } catch {
       setError("Something went wrong. Please try again.");
     } finally {
-      setIsLoading(false);
+      setIsLinkingCard(false);
     }
   };
 
@@ -252,7 +288,7 @@ export default function FundScreen() {
             onPress={() => router.back()}
             className="flex flex-row gap-2"
           >
-            <ArrowLeft color={isDarkMode ? "white" : "black"} size={20} />
+            <ArrowLeft color="white" size={20} />
             <Text className="font-PoppinsMedium text-foreground-dark text-base">
               Fund Your Account
             </Text>
@@ -266,7 +302,7 @@ export default function FundScreen() {
               Select Payment Method
             </Text>
 
-            {checkingCard ? (
+            {cardsLoading ? (
               <View className="flex flex-row items-center gap-3 bg-background-dark-100 p-4 rounded">
                 <ActivityIndicator size="small" color="#9ca3af" />
                 <Text className="text-foreground-muted-dark font-PoppinsRegular text-sm">
@@ -275,13 +311,18 @@ export default function FundScreen() {
               </View>
             ) : (
               <View className="gap-3">
-                {/* Saved card — only when linked */}
-                {linkedCard && (
+                {/* Saved cards — only when linked */}
+                {cards.map((card) => (
                   <TouchableOpacity
+                    key={card.id}
                     activeOpacity={0.8}
-                    onPress={() => setSelectedMethod("saved_card")}
+                    onPress={() => {
+                      setSelectedCardId(card.id);
+                      setSelectedMethod("saved_card");
+                    }}
                     className={`flex flex-row items-center gap-3 p-4 rounded border ${
-                      selectedMethod === "saved_card"
+                      selectedMethod === "saved_card" &&
+                      selectedCardId === card.id
                         ? "border-brand bg-brand/5"
                         : "border-border bg-background-dark-100"
                     }`}
@@ -291,17 +332,16 @@ export default function FundScreen() {
                     </View>
                     <View className="flex-1">
                       <Text className="text-foreground-dark font-PoppinsMedium text-sm capitalize">
-                        {linkedCard.bank}{" "}
-                        {linkedCard.card_type.replace("_", " ")} card
+                        {card.bank} {card.card_type?.replace("_", " ")} card
                       </Text>
                       <Text className="text-foreground-muted-dark font-PoppinsRegular text-xs mt-0.5">
-                        **** **** **** {linkedCard.last4} · Expires{" "}
-                        {linkedCard.exp_month}/{linkedCard.exp_year.slice(-2)}
+                        **** **** **** {card.last4} · Expires {card.exp_month}/
+                        {card.exp_year.slice(-2)}
                       </Text>
                     </View>
                     <View className="flex flex-row items-center gap-2">
                       <TouchableOpacity
-                        onPress={handleUnlinkCard}
+                        onPress={() => handleUnlinkCard(card.id)}
                         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                       >
                         <Trash2 size={15} color="#ef4444" />
@@ -313,31 +353,34 @@ export default function FundScreen() {
                           borderRadius: 10,
                           borderWidth: 2,
                           borderColor:
-                            selectedMethod === "saved_card"
+                            selectedMethod === "saved_card" &&
+                            selectedCardId === card.id
                               ? "#065f46"
                               : "#6b7280",
                           alignItems: "center",
                           justifyContent: "center",
                           backgroundColor:
-                            selectedMethod === "saved_card"
+                            selectedMethod === "saved_card" &&
+                            selectedCardId === card.id
                               ? "#065f46"
                               : "transparent",
                         }}
                       >
-                        {selectedMethod === "saved_card" && (
-                          <View
-                            style={{
-                              width: 8,
-                              height: 8,
-                              borderRadius: 4,
-                              backgroundColor: "white",
-                            }}
-                          />
-                        )}
+                        {selectedMethod === "saved_card" &&
+                          selectedCardId === card.id && (
+                            <View
+                              style={{
+                                width: 8,
+                                height: 8,
+                                borderRadius: 4,
+                                backgroundColor: "white",
+                              }}
+                            />
+                          )}
                       </View>
                     </View>
                   </TouchableOpacity>
-                )}
+                ))}
 
                 {/* Paystack checkout */}
                 <TouchableOpacity
@@ -393,12 +436,12 @@ export default function FundScreen() {
                   </View>
                 </TouchableOpacity>
 
-                {/* Link debit card — only when no card linked, plain nav row */}
-                {!linkedCard && (
+                {/* Link debit card — plain nav row, always available */}
+                {cards.length <= 0 && (
                   <TouchableOpacity
                     activeOpacity={0.8}
                     onPress={handleLinkCard}
-                    disabled={isLoading}
+                    disabled={isLinkingCard}
                     className="flex flex-row items-center gap-3 p-4 rounded border border-border bg-background-dark-100"
                   >
                     <View className="bg-blue-500/10 p-2 rounded-full">
@@ -412,7 +455,7 @@ export default function FundScreen() {
                         Save card for quick future deposits
                       </Text>
                     </View>
-                    {isLoading ? (
+                    {isLinkingCard ? (
                       <ActivityIndicator size="small" color="#9ca3af" />
                     ) : (
                       <ChevronRight size={18} color="#9ca3af" />
@@ -423,8 +466,8 @@ export default function FundScreen() {
             )}
           </View>
 
-          {/* ── Amount input (always visible) ────────────────── */}
-          <View className="mt-4">
+          {/* ── Amount input (always visible, in its own card) ─── */}
+          <View className="bg-background-dark-100 rounded p-4 mt-4">
             <CustomInput
               label="Amount"
               placeholder="Enter deposit amount"

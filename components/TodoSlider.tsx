@@ -80,7 +80,9 @@ const TodoSlider = ({ todos, autoPlayInterval = 4000 }: Props) => {
           index,
         })}
         renderItem={({ item }) => (
-          <View style={{ width: SCREEN_WIDTH, paddingHorizontal: 16 }}>
+          <View
+            style={{ width: SCREEN_WIDTH, paddingLeft: 16, paddingRight: 22 }}
+          >
             <TodoCard
               icon={item.icon}
               title={item.title}
@@ -100,7 +102,7 @@ const TodoSlider = ({ todos, autoPlayInterval = 4000 }: Props) => {
               key={i}
               style={{
                 width: i === activeIndex ? 16 : 6,
-                height: 6,
+                height: 4,
                 borderRadius: 3,
                 backgroundColor: i === activeIndex ? "#065f46" : "#f8f8f840",
                 // Smooth pill expansion via inline style since NativeWind

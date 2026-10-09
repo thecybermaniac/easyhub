@@ -1,5 +1,5 @@
 import { bettingPlatforms } from "@/constants/data";
-import { ToastContext } from "@/constants/toast/ToastContext";
+import { ToastContext } from "@/context/toast/ToastContext";
 import { appwriteConfig, db } from "@/lib/appwrite/config";
 import { cn } from "@/lib/utils";
 import { useUserStore } from "@/store/user-store";
@@ -8,12 +8,12 @@ import { router } from "expo-router";
 import { ArrowLeft, ChevronRight, User } from "lucide-react-native";
 import React, { useContext, useRef, useState } from "react";
 import {
-  Keyboard,
-  ScrollView,
-  Text,
-  TouchableOpacity,
-  useColorScheme,
-  View,
+    Keyboard,
+    ScrollView,
+    Text,
+    TouchableOpacity,
+    useColorScheme,
+    View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AppBottomSheet from "../AppBottomSheet";

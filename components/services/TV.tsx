@@ -1,62 +1,42 @@
-import { ToastContext } from "@/constants/toast/ToastContext";
+import { ToastContext } from "@/context/toast/ToastContext";
+import { fetchAPI } from "@/lib/fetch";
 import { cn } from "@/lib/utils";
 import { useUserStore } from "@/store/user-store";
 import { TVVariation } from "@/types/type";
-import BottomSheet from "@gorhom/bottom-sheet";
-import axios from "axios";
 import { router } from "expo-router";
-import { ArrowLeft, SatelliteDish, Tv } from "lucide-react-native";
+import {
+    ArrowLeft,
+    ChevronRight,
+    Plus,
+    SatelliteDish,
+    Tv,
+} from "lucide-react-native";
 import React, {
-  useCallback,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
+    useCallback,
+    useContext,
+    useEffect,
+    useRef,
+    useState,
 } from "react";
 import {
-  ActivityIndicator,
-  Keyboard,
-  ScrollView,
-  Text,
-  TouchableOpacity,
-  useColorScheme,
-  View,
+    ActivityIndicator,
+    Keyboard,
+    ScrollView,
+    Text,
+    TouchableOpacity,
+    View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Coupon } from "../CouponModal";
 import CustomButton from "../CustomButton";
 import CustomInput from "../CustomInput";
 import TodoCard from "../TodoCard";
 
 const VTU_TV_VARIATIONS_URL = "https://vtu.ng/wp-json/api/v2/variations/tv";
 
-const AVAILABLE_COUPONS: Coupon[] = [
-  {
-    id: "coupon_1",
-    title: "₦100 Airtime Coupon",
-    description: "Get ₦100 off your next airtime top-up.",
-    discount: 100,
-    badge: "₦100 off",
-    expiry: "Expires Dec 31, 2025",
-  },
-  {
-    id: "coupon_2",
-    title: "New User Bonus",
-    description: "First-time top-up discount for new users.",
-    discount: 50,
-    badge: "₦50 off",
-    expiry: "Expires Jan 15, 2026",
-  },
-];
-
 const TVService = () => {
-  const { user, setUser } = useUserStore();
-  const { showToast, showConfirm } = useContext(ToastContext);
-  const colorScheme = useColorScheme();
-  const isDarkMode = colorScheme === "dark";
+  const { user } = useUserStore();
+  const { showToast } = useContext(ToastContext);
 
-  const [couponModalVisible, setCouponModalVisible] = useState(false);
-  const [selectedCoupon, setSelectedCoupon] = useState<Coupon | null>(null);
   const [accountId, setAccountId] = useState("");
   const [selectedPlatform, setSelectedPlatform] = useState("DStv");
 
@@ -66,16 +46,11 @@ const TVService = () => {
   const [isFetchingPlans, setIsFetchingPlans] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState<TVVariation | null>(null);
 
-  const [amount, setAmount] = useState("");
-  const [subscriptionType, setSubscriptionType] = useState<
-    "renew" | "change" | "startimes" | null
-  >(null);
   const [isVerifying, setIsVerifying] = useState(false);
   const [verificationError, setVerificationError] = useState("");
   const [verifiedName, setVerifiedName] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
-  const sheetRef = useRef<BottomSheet>(null);
   const rewardPoints = Math.ceil(Number(selectedPlan?.price) / 100);
 
   const requiredLength = selectedPlatform === "Startimes" ? 11 : 10;
@@ -91,26 +66,29 @@ const TVService = () => {
 
     setIsFetchingPlans(true);
     try {
-      const response = await axios.get<{ code: string; data: TVVariation[] }>(
-        VTU_TV_VARIATIONS_URL,
-        { params: { service_id: key } },
+      const response = await fetchAPI(
+        `/api/db/fetch-tv-variations?service_id=${serviceId.toLowerCase()}`,
+        {
+          method: "GET",
+          headers: {
+            "Content-Type": "application/json",
+          },
+        },
       );
 
-      if (response.data.code !== "success")
+      console.log(response);
+
+      if (!response.success)
         throw new Error("Non-success response from vtu.ng");
 
-      const available = response.data.data.filter(
-        (v) => v.availability.toLowerCase() === "available",
-      );
+      const available = response.tvVariations;
 
       planCache.current[key] = available;
       setTvVariations(available);
     } catch (error: any) {
-      Keyboard.dismiss();
       showToast({
         type: "error",
-        title: "Error fetching TV packages",
-        description: error.message,
+        message: error.message,
       });
     } finally {
       Keyboard.dismiss();
@@ -122,8 +100,6 @@ const TVService = () => {
   const verifyAccount = useCallback(
     async (digits: string, platform: string) => {
       setIsVerifying(true);
-      setVerificationError("");
-      setVerifiedName(null);
       Keyboard.dismiss();
 
       try {
@@ -157,9 +133,7 @@ const TVService = () => {
   // ── On platform change: fetch plans + re-verify if number is complete ──────
   const prevPlatform = useRef(selectedPlatform);
   useEffect(() => {
-    if (subscriptionType !== "renew") {
-      fetchPlans(selectedPlatform);
-    }
+    fetchPlans(selectedPlatform);
 
     if (
       selectedPlatform !== prevPlatform.current &&
@@ -174,7 +148,7 @@ const TVService = () => {
     }
 
     prevPlatform.current = selectedPlatform;
-  }, [selectedPlatform, subscriptionType, fetchPlans]);
+  }, [selectedPlatform, fetchPlans]);
 
   // ── Account input ──────────────────────────────────────────────────────────
   const handleAccountIdChange = async (text: string) => {
@@ -217,15 +191,15 @@ const TVService = () => {
     <SafeAreaView className="bg-background-dark flex-1">
       <ScrollView className="h-full" keyboardShouldPersistTaps="handled">
         {/* Header */}
-        <View className="flex flex-row justify-between items-center p-4 bg-white dark:bg-background-dark">
+        <View className="flex flex-row justify-between items-center p-4 bg-background-dark-100">
           <TouchableOpacity
             activeOpacity={0.8}
             onPress={() => router.back()}
             className="flex flex-row gap-2"
           >
-            <ArrowLeft color={isDarkMode ? "white" : "black"} size={20} />
-            <Text className="font-PoppinsSemiBold dark:text-primary-foreground text-base">
-              TV Subscription
+            <ArrowLeft color="white" size={20} />
+            <Text className="font-PoppinsMedium text-foreground-dark text-base">
+              Cable TV Subscription
             </Text>
           </TouchableOpacity>
         </View>
@@ -235,8 +209,7 @@ const TVService = () => {
             icon="ticket"
             title="40% Subscription Discount"
             description="Enjoy unlimited entertainment. Claim now."
-            isDarkMode={isDarkMode}
-            onPress={() => setCouponModalVisible(true)}
+            onPress={() => {}}
           />
           <View>
             <Text className="font-PoppinsMedium text-primary dark:text-white mb-1">
@@ -257,17 +230,15 @@ const TVService = () => {
                     onPress={() => setSelectedPlatform(platform)}
                     className={cn(
                       "w-[109px] rounded p-4 gap-1 border relative",
-                      isSelected
-                        ? "border-brand bg-brand"
-                        : "border-border dark:border-gray-700",
+                      isSelected ? "border-brand bg-brand" : "border-border",
                     )}
                   >
                     <Text
                       className={cn(
-                        "text-base text-center font-PoppinsBold capitalize",
+                        "text-base text-center font-PoppinsSemiBold capitalize",
                         isSelected
                           ? "text-white"
-                          : "text-gray-500 dark:text-primary-foregroundMuted",
+                          : "text-foreground-muted-dark",
                       )}
                     >
                       {platform}
@@ -288,12 +259,27 @@ const TVService = () => {
               maxLength={selectedPlatform !== "Startimes" ? 10 : 11}
               icon={Tv}
             />
+            {!user?.pref_tv && (
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => router.push(`/settings?id=services`)}
+                className="bg-background-dark-100 p-2 rounded flex-row items-center justify-between mb-1"
+              >
+                <View className="flex-row items-center gap-1">
+                  <Plus size={12} color="#9ca3af" />
+                  <Text className="text-foreground-dark text-xs font-PoppinsRegular">
+                    Set Primary Number
+                  </Text>
+                </View>
+                <ChevronRight size={12} color="#9ca3af" />
+              </TouchableOpacity>
+            )}
             {verifiedName && (
-              <View className="flex-row justify-between mt-2 bg-background-dark p-3 rounded">
-                <Text className="text-primary-foregroundMuted font-PoppinsMedium">
+              <View className="flex-row justify-between mt-2 bg-background-dark-100 p-3 rounded">
+                <Text className="text-foreground-muted-dark font-PoppinsMedium">
                   Account Name
                 </Text>
-                <Text className="text-primary-foreground font-PoppinsMedium">
+                <Text className="text-foreground-dark font-PoppinsMedium">
                   {verifiedName}
                 </Text>
               </View>
@@ -302,7 +288,7 @@ const TVService = () => {
               <ActivityIndicator
                 size="small"
                 color="#065f46"
-                className="absolute right-5 top-10"
+                className="absolute right-5 top-9"
               />
             )}
             {verificationError && (
@@ -344,28 +330,20 @@ const TVService = () => {
                       className={cn(
                         "w-[260px] rounded p-4 border",
                         isSelected
-                          ? "border-brand bg-brand/50 dark:bg-brand/20"
-                          : "border-border dark:border-gray-700",
+                          ? "border-brand bg-brand/10"
+                          : "border-border",
                       )}
                     >
                       <View className="flex-row items-center gap-2 w-full">
                         <View
                           className={cn(
                             "w-12 h-12 rounded items-center justify-center",
-                            isSelected
-                              ? "bg-brand/10 dark:bg-brand/15"
-                              : "bg-gray-100 dark:bg-gray-800",
+                            isSelected ? "bg-brand/30" : "bg-border/20",
                           )}
                         >
                           <SatelliteDish
                             size={17}
-                            color={
-                              isSelected
-                                ? "#ffffff"
-                                : isDarkMode
-                                  ? "#9CA3AF"
-                                  : "#6B7280"
-                            }
+                            color={isSelected ? "#ffffff" : "#065f46"}
                           />
                         </View>
                         <View>
@@ -374,17 +352,17 @@ const TVService = () => {
                               "text-base font-PoppinsBold capitalize",
                               isSelected
                                 ? "text-brand"
-                                : "text-gray-500 dark:text-white",
+                                : "text-foreground-dark",
                             )}
                           >
-                            {plan.package_bouquet}
+                            {plan.package_name}
                           </Text>
                           <Text
                             className={cn(
                               "mt-1 font-PoppinsMedium",
                               isSelected
-                                ? "text-primary-foreground/70"
-                                : "text-foregroundMuted dark:text-primary-foregroundMuted ",
+                                ? "text-foreground-dark"
+                                : "text-foreground-muted-dark",
                             )}
                           >
                             30 Channels
@@ -392,18 +370,14 @@ const TVService = () => {
                         </View>
                       </View>
                       <View className="flex-row justify-end gap-2 mt-4 items-center">
-                        <View>
-                          <Text
-                            className={cn(
-                              "text-base font-RobotoBold tracking-wider text-center",
-                              isSelected
-                                ? "text-primary-foreground"
-                                : "text-foregroundMuted dark:text-gray-400",
-                            )}
-                          >
-                            ₦{Number(plan?.price).toLocaleString()}
-                          </Text>
-                        </View>
+                        <Text
+                          className={cn(
+                            "text-base font-RobotoBold tracking-wide text-center",
+                            isSelected ? "text-foreground-dark" : "text-brand",
+                          )}
+                        >
+                          ₦{Number(plan?.price).toLocaleString()}
+                        </Text>
                       </View>
                     </TouchableOpacity>
                   );
@@ -412,27 +386,9 @@ const TVService = () => {
             </View>
           )}
 
-          {!selectedPlatform && !isFetchingPlans && (
-            <View className="items-center justify-center h-[155px] gap-2">
-              <SatelliteDish
-                size={44}
-                color={isDarkMode ? "#374151" : "#e5e7eb"}
-              />
-              <Text className="text-sm font-PoppinsMedium text-gray-400 dark:text-gray-600 text-center">
-                Select a TV platform above{"\n"}to load available packages
-              </Text>
-            </View>
-          )}
-
-          {tvVariations.length > 0 && (
+          {selectedPlan && (
             <CustomButton
-              label={
-                isLoading
-                  ? "Processing..."
-                  : selectedPlan
-                    ? `Pay ₦${Number(selectedPlan.price).toLocaleString()}`
-                    : "Pay"
-              }
+              label={isLoading ? "Processing..." : "Subscribe"}
               containerClassName="bg-brand rounded"
               textClassName="text-white"
               disabled={

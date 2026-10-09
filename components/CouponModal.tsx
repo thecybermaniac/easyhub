@@ -109,49 +109,32 @@ const CouponModal: React.FC<CouponModalProps> = ({
           activeOpacity={0.8}
           onPress={() => handleSelect(item)}
           className={cn(
-            "flex-row items-center gap-4 p-4 rounded-2xl border mb-3",
+            "flex-row items-center gap-4 p-4 rounded border mb-3",
             isSelected
-              ? "border-brand bg-brand/5 dark:bg-brand/10"
-              : "border-border dark:border-gray-700 bg-white dark:bg-background-dark",
+              ? "border-brand bg-brand/10"
+              : "border-border bg-background-dark-100",
           )}
         >
           {/* Icon badge */}
           <View
             className={cn(
-              "w-12 h-12 rounded-xl items-center justify-center",
-              isSelected
-                ? "bg-brand/10 dark:bg-brand/15"
-                : "bg-gray-100 dark:bg-gray-800",
+              "w-12 h-12 rounded items-center justify-center",
+              isSelected ? "bg-brand/15" : "bg-foreground-muted-dark/10",
             )}
           >
-            <Tag
-              size={20}
-              color={isSelected ? "#065f46" : isDark ? "#9CA3AF" : "#6B7280"}
-            />
+            <Tag size={20} color={isSelected ? "#065f46" : "#FFFFFF"} />
           </View>
 
           {/* Info */}
           <View className="flex-1 gap-0.5">
             <View className="flex-row items-center gap-2">
-              <Text
-                className={cn(
-                  "text-sm font-PoppinsSemiBold",
-                  isSelected
-                    ? "text-brand"
-                    : "text-foreground dark:text-primary-foreground",
-                )}
-              >
+              <Text className="text-sm font-PoppinsSemiBold text-foreground-dark">
                 {item.title}
               </Text>
             </View>
-            <Text className="text-xs font-PoppinsMedium text-foregroundMuted dark:text-primary-foregroundMuted">
+            <Text className="text-xs font-PoppinsMedium text-foreground-muted-dark mt-0.5">
               {item.description}
             </Text>
-            {item.expiry && (
-              <Text className="text-xs font-PoppinsRegular text-gray-400 dark:text-gray-500 mt-0.5">
-                {item.expiry}
-              </Text>
-            )}
           </View>
 
           {/* Selected indicator */}
@@ -185,7 +168,7 @@ const CouponModal: React.FC<CouponModalProps> = ({
       {/* Sheet */}
       <Animated.View
         style={{ transform: [{ translateY: slideAnim }] }}
-        className="absolute bottom-0 left-0 right-0 rounded-t-3xl bg-white dark:bg-background-dark px-5 pt-4 pb-8"
+        className="absolute bottom-0 left-0 right-0 rounded-t-3xl bg-background-dark-100 px-5 pt-4 pb-8"
       >
         {/* Handle */}
         <View className="w-10 h-1 rounded-full bg-gray-300 dark:bg-gray-600 self-center mb-4" />
@@ -193,19 +176,19 @@ const CouponModal: React.FC<CouponModalProps> = ({
         {/* Header */}
         <View className="flex-row justify-between items-center mb-5">
           <View>
-            <Text className="text-[17px] font-PoppinsSemiBold text-foreground dark:text-primary-foreground">
+            <Text className="text-[17px] font-PoppinsSemiBold text-foreground-dark">
               Apply Coupon
             </Text>
-            <Text className="text-[12px] font-PoppinsRegular text-foregroundMuted dark:text-primary-foregroundMuted mt-0.5">
+            <Text className="text-[12px] font-PoppinsRegular text-foreground-muted-dark">
               {coupons.length} coupon{coupons.length !== 1 ? "s" : ""} available
             </Text>
           </View>
           <TouchableOpacity
             onPress={onClose}
             activeOpacity={0.7}
-            className="w-8 h-8 rounded-full items-center justify-center bg-gray-100 dark:bg-gray-800"
+            className="w-8 h-8 rounded-full items-center justify-center bg-foreground-muted-dark/10"
           >
-            <X size={16} color={isDark ? "#9CA3AF" : "#6B7280"} />
+            <X size={16} color="#9CA3AF" />
           </TouchableOpacity>
         </View>
 
@@ -224,9 +207,10 @@ const CouponModal: React.FC<CouponModalProps> = ({
           activeOpacity={0.8}
           onPress={handleApply}
           className={cn(
-            "mt-4 rounded-xl py-[14px] items-center justify-center",
-            selectedId ? "bg-brand" : "bg-gray-200 dark:bg-gray-700",
+            "mt-4 rounded py-[14px] items-center justify-center",
+            selectedId ? "bg-brand" : "bg-foreground-muted-dark/10",
           )}
+          disabled={!selectedId}
         >
           <Text
             className={cn(
@@ -236,7 +220,7 @@ const CouponModal: React.FC<CouponModalProps> = ({
                 : "text-foregroundMuted dark:text-primary-foregroundMuted",
             )}
           >
-            {selectedId ? "Apply Coupon" : "Continue Without Coupon"}
+            {selectedId ? "Apply Coupon" : "Select a coupon"}
           </Text>
         </TouchableOpacity>
       </Animated.View>

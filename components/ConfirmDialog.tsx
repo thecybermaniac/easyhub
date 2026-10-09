@@ -1,14 +1,14 @@
-import { ConfirmOptions } from "@/constants/toast/ToastContext";
+import { ConfirmOptions } from "@/context/toast/ToastContext";
 import { cn } from "@/lib/utils";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useEffect, useRef } from "react";
 import {
-  Animated,
-  Modal,
-  Text,
-  TouchableOpacity,
-  TouchableWithoutFeedback,
-  View,
+    Animated,
+    Modal,
+    Text,
+    TouchableOpacity,
+    TouchableWithoutFeedback,
+    View,
 } from "react-native";
 
 export const ConfirmDialog = ({

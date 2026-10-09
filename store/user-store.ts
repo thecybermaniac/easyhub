@@ -12,9 +12,13 @@ export const useUserStore = create<UserStore>()(
           user: typeof user === "function" ? user(state.user) : user,
         }));
       },
+      clearUser: () => {
+        set({ user: null });
+        useUserStore.persist.clearStorage();
+      },
     }),
     {
-      name: "user-storage", // key in device storage
+      name: "user-storage",
       storage: createJSONStorage(() => AsyncStorage),
     },
   ),

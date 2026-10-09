@@ -1,4 +1,4 @@
-import { ToastItem } from "@/constants/toast/ToastContext";
+import { ToastItem } from "@/context/toast/ToastContext";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useEffect, useRef } from "react";
 import { Animated, StyleSheet, Text, useColorScheme, View } from "react-native";

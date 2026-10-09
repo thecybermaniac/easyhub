@@ -1,25 +1,18 @@
 import LineChart from "@/components/charts/LineChart";
 import PieChart from "@/components/charts/PieChart";
-import { PromoSlider } from "@/components/PromoSlider";
 import TodoSlider from "@/components/TodoSlider";
-import TransactionRow from "@/components/TransactionRow";
 import { images } from "@/constants";
 import { services } from "@/constants/data";
-import { fetchAPI } from "@/lib/fetch";
+import { useAuth } from "@/context/AuthContext";
+import { getUserName } from "@/lib/utils";
+import { useNotificationsStore } from "@/store/notifications-store";
+import { useQuickActionsStore } from "@/store/quickAction-store";
 import { useUserStore } from "@/store/user-store";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import {
-  Bell,
-  ChevronRight,
-  Eye,
-  EyeOff,
-  History,
-  Plus,
-  Sparkles,
-} from "lucide-react-native";
+import { Bell, Eye, EyeOff, History, Plus } from "lucide-react-native";
 import { useColorScheme } from "nativewind";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Image, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -41,110 +34,131 @@ const PIE_DATA = [
   { label: "Others", value: 10, color: "#9ca3af" },
 ];
 
-const RECENT_TRANSACTIONS = [
-  {
-    id: "txn_001",
-    title: "MTN Airtime",
-    subtitle: "Phone: 08012345678",
-    amount: -500,
-    date: "Today, 2:14 PM",
-    type: "debit",
-    icon: "phone-portrait-outline",
-    iconColor: "#22d3ee",
-  },
-  {
-    id: "txn_002",
-    title: "Wallet Funded",
-    subtitle: "Via Bank Transfer",
-    amount: 5000,
-    date: "Yesterday, 9:03 AM",
-    type: "credit",
-    icon: "wallet-outline",
-    iconColor: "#4ade80",
-  },
-  {
-    id: "txn_003",
-    title: "AEDC Electricity",
-    subtitle: "Meter: 45120093812",
-    amount: -3500,
-    date: "Jun 04, 11:47 AM",
-    type: "debit",
-    icon: "flash-outline",
-    iconColor: "#f59e0b",
-  },
-];
-
-const TODOS = [
-  {
-    id: "todo_001",
-    icon: "gift",
-    title: "Claim registration bonus",
-    description: "New users get a 500 NGN bonus",
-    buttonLabel: "claim",
-    onPress: () => {},
-  },
-  {
-    id: "todo_002",
-    icon: "shield-checkmark",
-    title: "Secure your account",
-    description: "Set up a transaction PIN",
-    buttonLabel: "go",
-    onPress: () => {},
-  },
-  {
-    id: "todo_003",
-    icon: "person-add",
-    title: "Refer a friend",
-    description: "Earn 200 NGN per referral",
-    buttonLabel: "go",
-    onPress: () => {},
-  },
-];
+interface Todo {
+  id: string;
+  icon: string;
+  title: string;
+  description: string;
+  buttonLabel: string;
+  onPress: () => void;
+}
 
 const HomeScreen = () => {
   const { user, setUser } = useUserStore();
+  const { token } = useAuth();
   const [showBalance, setShowBalance] = useState(
-    user?.settings.showBalance ?? true,
+    user?.settings?.showBalance ?? true,
   );
+
+  // ── Read straight from Zustand — no fetch, no useEffect, no loading flash ──
+  // Both stores were already populated by the root index.tsx preload step
+  // right after sign-in / cold boot resolved.
+  const { unreadCount } = useNotificationsStore();
+  const { tasks, removeTask, fetchTasks } = useQuickActionsStore();
 
   const { colorScheme } = useColorScheme();
   const isDarkMode = colorScheme === "dark";
 
-  const getUserName = (name: string | undefined) => {
-    return name?.split(" ")[0];
+  useEffect(() => {
+    // Fetch tasks on mount to ensure we have the latest data
+    if (token && tasks.length === 0) {
+      fetchTasks(token);
+    }
+  }, [token]);
+
+  // Map raw tasks -> TodoSlider shape here, at render time, instead of
+  // storing mapped objects (with closures) in Zustand. Closures don't
+  // serialize well and would go stale if the store ever persists/rehydrates.
+  const todos: Todo[] = tasks.map((task) => ({
+    id: String(task.id),
+    icon: task.icon,
+    title: task.title,
+    description: task.description,
+    buttonLabel: task.reward > 0 ? "claim" : "go",
+    onPress: () => handleCompleteTask(task.id, task.link, task.reward),
+  }));
+
+  // ── Complete a task ───────────────────────────────────────────────────────
+  const handleCompleteTask = async (
+    taskId: number,
+    link: string | null,
+    reward: number,
+  ) => {
+    if (link) {
+      router.push(link as any);
+    }
+
+    try {
+      const res = await fetch(
+        `${process.env.EXPO_PUBLIC_API_URL}/tasks/${taskId}/complete`,
+        {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+        },
+      );
+
+      if (!res.ok) return;
+
+      // Remove completed task from the store — every screen using
+      // useQuickActionsStore re-renders automatically.
+      removeTask(taskId);
+
+      if (reward > 0) {
+        setUser((prev) => {
+          if (!prev) return prev;
+          return {
+            ...prev,
+            balance: (Number(prev.balance) + reward).toFixed(2),
+          };
+        });
+      }
+    } catch (error) {
+      console.log("Failed to complete task:", error);
+    }
   };
 
   const balanceToggle = async () => {
+    const newValue = !showBalance;
+
     try {
-      setShowBalance(!showBalance);
+      // Optimistic update — flip the UI instantly, don't wait on the network.
+      setShowBalance(newValue);
 
-      await fetchAPI("/api/db/update-user", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          id: user?.id,
-          settings: JSON.stringify({
-            showBalance: !showBalance,
+      const res = await fetch(
+        `${process.env.EXPO_PUBLIC_API_URL}/user/settings`,
+        {
+          method: "PATCH",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            settings: { showBalance: newValue },
           }),
-        }),
-      });
+        },
+      );
 
+      if (!res.ok) {
+        // Revert on failure so the UI doesn't lie about what's saved.
+        setShowBalance(!newValue);
+        return;
+      }
+
+      const data = await res.json();
+
+      // Backend returns the full merged settings object — sync it back
+      // into the user store so other screens reading user.settings stay
+      // in sync too (e.g. ServicePreference screen).
       setUser((prev) => {
         if (!prev) return prev;
-
         return {
           ...prev,
-          settings: {
-            showBalance: !showBalance,
-          },
+          settings: data.settings,
         };
       });
-
-      console.log("Balance toggle success");
     } catch (error) {
-      console.log(error);
+      console.log("Failed to update settings:", error);
+      setShowBalance(!newValue);
     }
   };
 
@@ -152,30 +166,46 @@ const HomeScreen = () => {
     <SafeAreaView className="bg-background-dark flex-1">
       <View className="flex flex-row justify-between items-center p-4">
         <View className="flex-row items-center gap-1.5">
-          <Image
-            source={user?.avatar ? { uri: user.avatar } : images.defaultProfile}
-            className="w-10 h-10 rounded-full border-2 border-border"
-            resizeMode="cover"
-          />
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={() => router.push("/profile")}
+          >
+            <Image
+              source={
+                user?.avatar ? { uri: user.avatar } : images.defaultProfile
+              }
+              className="w-10 h-10 rounded-full border-2 border-border"
+              resizeMode="cover"
+            />
+          </TouchableOpacity>
           <View>
             <Text className="text-foreground-dark text-base font-PoppinsMedium">
               Welcome, {getUserName(user?.name)}
             </Text>
-            <Text className="text-foreground-muted-dark font-PoppinsRegular text-xs">
-              Have bills to pay today?
+            <Text className="text-foreground-muted-dark font-PoppinsMedium text-xs">
+              Level {user?.level}
             </Text>
           </View>
         </View>
-        <TouchableOpacity activeOpacity={0.8} className="relative">
+        <TouchableOpacity
+          activeOpacity={0.8}
+          className="relative"
+          onPress={() => router.push("/notifications")}
+        >
           <Bell color={isDarkMode ? "white" : "black"} size={20} />
-          <View className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-red-500 flex items-center justify-center" />
+          {unreadCount > 0 && (
+            <View className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-red-500 items-center justify-center">
+              <Text className="text-white text-[8px] font-PoppinsBold">
+                {unreadCount > 9 ? "9+" : unreadCount}
+              </Text>
+            </View>
+          )}
         </TouchableOpacity>
       </View>
 
       <ScrollView className="h-full px-4">
-        {/* Balance Card @start */}
+        {/* Balance Card */}
         <View className="w-full bg-brand px-4 py-6 rounded flex flex-col gap-8 overflow-hidden">
-          {/* Texture overlay - decorative circles */}
           <View className="absolute inset-0 overflow-hidden">
             <View className="absolute -top-8 -right-8 w-40 h-40 rounded-full bg-white/5" />
             <View className="absolute -top-4 -right-4 w-24 h-24 rounded-full bg-white/5" />
@@ -183,7 +213,6 @@ const HomeScreen = () => {
             <View className="absolute top-2 left-1/2 w-20 h-20 rounded-full bg-white/[0.03]" />
           </View>
 
-          {/* Content */}
           <View className="flex flex-row justify-between items-start">
             <View>
               <Text className="text-sm text-[#f8f8f880] font-PoppinsRegular mb-1">
@@ -234,18 +263,26 @@ const HomeScreen = () => {
             </TouchableOpacity>
           </View>
         </View>
-        {/* Balance Card @end */}
 
-        <View className="mt-4">
-          <TodoSlider todos={TODOS} autoPlayInterval={4000} />
-        </View>
+        {/* Only render TodoSlider when there are pending tasks */}
+        {todos.length > 0 && (
+          <View className="mt-4">
+            <Text className="mb-2 text-foreground-muted-dark text-xs font-PoppinsMedium">
+              Quick Actions
+            </Text>
+            <TodoSlider todos={todos} autoPlayInterval={4000} />
+          </View>
+        )}
 
-        <View className="mt-4">
-          <View className="w-full bg-background-dark-100 rounded flex flex-col justify-center items-center flex-wrap px-5 gap-y-5 gap-x-8 h-48">
+        <View className="mt-3">
+          <Text className="mb-2 text-foreground-muted-dark text-xs font-PoppinsMedium">
+            Available Services
+          </Text>
+          <View className="w-full bg-background-dark-100 rounded flex flex-row justify-center items-center flex-wrap gap-5 p-4">
             {services.map(({ title, icon }, index) => (
               <TouchableOpacity
                 key={index}
-                className="flex flex-col items-center gap-1.5 w-18"
+                className="flex flex-col items-center gap-1.5 w-[4rem]"
                 activeOpacity={0.8}
                 onPress={() =>
                   router.push(`/services?serviceId=${title.toLowerCase()}`)
@@ -265,34 +302,10 @@ const HomeScreen = () => {
           </View>
         </View>
 
-        <View className="bg-brand/20 p-4 rounded border border-brand mt-4">
-          <View className="flex-row items-center mb-2">
-            <View className="flex-row items-center gap-1">
-              <Sparkles size={14} color="white" />
-              <Text className="font-PoppinsMedium text-foreground-dark mt-1">
-                AI Insight
-              </Text>
-            </View>
-          </View>
-          <Text className="text-foreground-muted-dark text-[12px] font-PoppinsRegular">
-            You spent{" "}
-            <Text style={{ color: "#6ee7b7", fontFamily: "PoppinsMedium" }}>
-              ₦19,800
-            </Text>{" "}
-            in May — your highest month. Data purchases make up{" "}
-            <Text style={{ color: "#6ee7b7", fontFamily: "PoppinsMedium" }}>
-              28%
-            </Text>{" "}
-            of your spend. A data bundle plan could save you up to{" "}
-            <Text style={{ color: "#6ee7b7", fontFamily: "PoppinsMedium" }}>
-              ₦2,400/month
-            </Text>
-            .
+        <View className="mt-5 gap-3">
+          <Text className="-mb-1 text-foreground-muted-dark font-PoppinsMedium text-xs">
+            Financial Report
           </Text>
-        </View>
-
-        <View className="mt-4 gap-3">
-          {/* Spending Trend - Line Chart */}
           <View className="bg-background-dark-100 rounded p-4">
             <View className="flex-row justify-between items-center mb-1">
               <Text className="text-sm font-PoppinsMedium text-foreground-dark">
@@ -324,56 +337,6 @@ const HomeScreen = () => {
             </View>
             <PieChart data={PIE_DATA} />
           </View>
-        </View>
-
-        {/* ── Transaction History @start ────────────────────────────────────── */}
-        <View className="mt-4 bg-background-dark-100 rounded p-4">
-          <View className="flex-row justify-between items-center mb-2">
-            <Text className="text-sm font-PoppinsMedium text-foreground-dark">
-              Recent Transactions
-            </Text>
-            <TouchableOpacity
-              activeOpacity={0.7}
-              className="flex-row items-center gap-0.5"
-              onPress={() => {}}
-            >
-              <Text className="text-xs font-PoppinsMedium text-foreground-muted-dark">
-                See all
-              </Text>
-              <ChevronRight size={12} color="#6b7280" />
-            </TouchableOpacity>
-          </View>
-
-          <View className="mt-1">
-            {RECENT_TRANSACTIONS.map((txn, index) => (
-              <React.Fragment key={txn.id}>
-                <TransactionRow txn={txn} />
-                {index < RECENT_TRANSACTIONS.length - 1 && (
-                  <View className="h-px bg-border/30" />
-                )}
-              </React.Fragment>
-            ))}
-          </View>
-        </View>
-        {/* ── Transaction History @end ──────────────────────────────────────── */}
-
-        <View className="mt-4">
-          <PromoSlider
-            images={[
-              {
-                id: "1",
-                local: images.promo1,
-              },
-              {
-                id: "2",
-                local: images.promo2,
-              },
-              {
-                id: "3",
-                local: images.promo3,
-              },
-            ]}
-          />
         </View>
       </ScrollView>
     </SafeAreaView>

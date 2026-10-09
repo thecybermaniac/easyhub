@@ -1,20 +1,14 @@
-import { CARD_AUTH_STORE_KEY } from "@/constants/data";
-import { fetchAPI } from "@/lib/fetch";
+import { useAuth } from "@/context/AuthContext";
+import { useCardStore } from "@/store/card-store";
 import { useUserStore } from "@/store/user-store";
-import { StoredCardAuthorization } from "@/types/type";
 import { router, useLocalSearchParams } from "expo-router";
-import * as SecureStore from "expo-secure-store";
 import { ArrowLeft, ShieldCheck } from "lucide-react-native";
 import React, { useCallback, useRef, useState } from "react";
-import {
-  Animated,
-  Text,
-  TouchableOpacity,
-  useColorScheme,
-  View,
-} from "react-native";
+import { Animated, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
+
+const BASE_URL = process.env.EXPO_PUBLIC_API_URL;
 
 export default function PaystackWebViewScreen() {
   const { authorizationUrl, reference, amount, mode } = useLocalSearchParams<{
@@ -28,7 +22,8 @@ export default function PaystackWebViewScreen() {
   const isCardLink = mode === "card_link";
 
   const { user, setUser } = useUserStore();
-  const colorScheme = useColorScheme();
+  const { addCard } = useCardStore();
+  const { token } = useAuth();
 
   const [isLoading, setIsLoading] = useState(true);
   const [isVerifying, setIsVerifying] = useState(false);
@@ -68,9 +63,13 @@ export default function PaystackWebViewScreen() {
         );
         setIsLoading(true);
 
-        const response = await fetch("/api/paystack/verify", {
+        const response = await fetch(`${BASE_URL}/paystack/verify`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+            Authorization: `Bearer ${token}`,
+          },
           body: JSON.stringify({ reference: ref }),
         });
 
@@ -86,10 +85,7 @@ export default function PaystackWebViewScreen() {
 
         // ── Card-link path ─────────────────────────────────────────────────
         if (isCardLink) {
-          const authorization: StoredCardAuthorization = {
-            ...result.authorization,
-            email: user?.email,
-          };
+          const authorization = result.authorization;
 
           if (!authorization.reusable) {
             // The card came back as non-reusable — surface a friendly error
@@ -104,25 +100,60 @@ export default function PaystackWebViewScreen() {
             return;
           }
 
-          // Persist authorization to SecureStore
-          await SecureStore.setItemAsync(
-            CARD_AUTH_STORE_KEY,
-            JSON.stringify(authorization),
-          );
-
-          // Credit user back the ₦50 tokenization charge
-          const tokenizationAmount = result.transaction.amount; // already in Naira from verify endpoint
-          const currentBalance = parseFloat(user?.balance ?? "0");
-          const newBalance = currentBalance + tokenizationAmount;
-
-          await fetchAPI("/api/db/update-user", {
+          // Persist the card to the backend (user_cards table) instead of
+          // on-device SecureStore, so it's available across devices/reinstalls.
+          const saveResult = await fetch(`${BASE_URL}/cards/store`, {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
+              Accept: "application/json",
+              Authorization: `Bearer ${token}`,
             },
             body: JSON.stringify({
-              id: user?.id,
-              balance: newBalance.toString(),
+              authorization_code: authorization.authorization_code,
+              bank: authorization.bank,
+              card_type: authorization.card_type,
+              brand: authorization.brand,
+              last4: authorization.last4,
+              exp_month: authorization.exp_month,
+              exp_year: authorization.exp_year,
+              signature: authorization.signature,
+              reusable: authorization.reusable,
+            }),
+          });
+
+          const cardData = await saveResult.json();
+
+          if (!saveResult.ok) {
+            router.replace({
+              pathname: "/paystack/status",
+              params: {
+                status: "failed",
+                message:
+                  cardData?.message ?? "Failed to save card. Please try again.",
+              },
+            });
+            return;
+          }
+
+          // Update the local, persisted card store immediately so the fund
+          // screen doesn't need to refetch from the API.
+          addCard(cardData.card);
+
+          // Credit user back the ₦50 tokenization charge
+          const tokenizationAmount = result.transaction.amount;
+          const currentBalance = parseFloat(user?.balance ?? "0");
+          const newBalance = currentBalance + tokenizationAmount;
+
+          await fetch(`${BASE_URL}/user/balance`, {
+            method: "PATCH",
+            headers: {
+              "Content-Type": "application/json",
+              Accept: "application/json",
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({
+              amount: Number(tokenizationAmount),
             }),
           });
 
@@ -147,14 +178,15 @@ export default function PaystackWebViewScreen() {
         const currentBalance = parseFloat(user?.balance ?? "0");
         const newBalance = currentBalance + depositAmount;
 
-        await fetchAPI("/api/db/update-user", {
-          method: "POST",
+        await fetch(`${BASE_URL}/user/balance`, {
+          method: "PATCH",
           headers: {
             "Content-Type": "application/json",
+            Accept: "application/json",
+            Authorization: `Bearer ${token}`,
           },
           body: JSON.stringify({
-            id: user?.id,
-            balance: newBalance.toString(),
+            amount: Number(depositAmount),
           }),
         });
 
@@ -179,7 +211,7 @@ export default function PaystackWebViewScreen() {
         setIsVerifying(false);
       }
     },
-    [user, setUser, isCardLink],
+    [user, setUser, isCardLink, addCard],
   );
 
   // ─── Injected JS: detect success / cancel inside Paystack checkout ────────
@@ -265,7 +297,7 @@ export default function PaystackWebViewScreen() {
       {/* Header */}
       <View className="flex-row items-center justify-between px-4 py-3 bg-background-dark-100">
         <TouchableOpacity
-          onPress={() => router.replace("/(root)/(tabs)")}
+          onPress={() => router.back()}
           className="flex-row items-center gap-2"
         >
           <ArrowLeft color="white" size={20} />

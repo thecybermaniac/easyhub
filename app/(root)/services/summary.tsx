@@ -2,7 +2,7 @@ import CouponModal, { Coupon } from "@/components/CouponModal";
 import CustomButton from "@/components/CustomButton";
 import PinBottomSheet from "@/components/PinBottomSheet";
 import { AVAILABLE_COUPONS } from "@/constants/data";
-import { ToastContext } from "@/constants/toast/ToastContext";
+import { ToastContext } from "@/context/toast/ToastContext";
 import { fetchAPI } from "@/lib/fetch";
 import {
   handleAirtimePurchase,
@@ -363,10 +363,10 @@ export default function ServiceSummaryScreen() {
       <ScrollView
         contentContainerStyle={{ height: "100%", gap: 4, padding: 20 }}
       >
-        <Text className="text-foreground-dark font-PoppinsSemiBold text-lg text-center mb-4">
+        <Text className="text-foreground-dark font-PoppinsMedium text-base text-center mb-4">
           Purchase Summary
         </Text>
-        <View className="rounded bg-background-dark-100 px-4 py-1">
+        <View className="rounded bg-background-dark-100 px-4 py-1 mt-4">
           {renderSummaryRows()}
         </View>
         <View className="flex-row justify-between items-center mt-4 bg-background-dark-100 p-3 rounded">
@@ -385,8 +385,11 @@ export default function ServiceSummaryScreen() {
               false: "#D1D5DB",
               true: "#065f46",
             }}
+            disabled={
+              summary.pointsBalance === undefined || summary.pointsBalance <= 0
+            }
             thumbColor="#FFFFFF"
-            className="w-20 h-9"
+            className="w-20 h-9 disabled:opacity-50"
           />
         </View>
         <View className="mt-4">
@@ -413,7 +416,7 @@ export default function ServiceSummaryScreen() {
                 </Text>
                 <Text
                   className={cn(
-                    "text-xs font-PoppinsRegular",
+                    "text-xs font-PoppinsMedium",
                     selectedCoupon
                       ? "text-brand"
                       : "text-foreground-muted-dark",
@@ -508,13 +511,12 @@ const Row = ({
     <Text
       className={[
         "capitalize",
-        mono ? "font-RobotoMono" : "font-PoppinsMedium",
 
         bold
           ? "font-PoppinsSemiBold text-[14px] text-brand"
           : accent
-            ? "text-[13px] text-brand font-PoppinsSemiBold"
-            : "text-[13px] text-foreground-dark",
+            ? "text-[13px] text-brand font-PoppinsMedium"
+            : "text-[13px] text-foreground-dark font-PoppinsRegular",
       ].join(" ")}
     >
       {amount ? Number(value).toLocaleString() : value}

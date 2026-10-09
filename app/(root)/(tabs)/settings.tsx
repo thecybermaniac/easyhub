@@ -18,10 +18,10 @@ import { Image, ScrollView, Text, TouchableOpacity, View } from "react-native";
 
 const ProfileScreen = () => {
   const { user, setUser } = useUserStore();
-  const { signOut } = useAuth();
+  // const { signOut } = useAuth();
   const tier = getTier("silver");
   const [showBalance, setShowBalance] = useState(
-    user?.settings.showBalance ?? true,
+    user?.settings?.showBalance ?? true,
   );
 
   const balanceToggle = async () => {
@@ -58,10 +58,10 @@ const ProfileScreen = () => {
     }
   };
 
-  const handleLogout = async () => {
-    await signOut();
-    router.push("/(auth)/sign-in");
-  };
+  // const handleLogout = async () => {
+  //   await signOut();
+  //   router.push("/(auth)/sign-in");
+  // };
   return (
     <View className="bg-background-dark flex-1">
       <ScrollView contentContainerStyle={{ paddingBottom: 20 }}>

@@ -21,14 +21,17 @@ const TodoCard = ({
         <Ionicons
           name={icon as any}
           size={20}
-          color="#f8f8f880"
+          color="white"
           className="bg-foreground-muted-dark/10 p-2 rounded-full"
         />
         <View>
           <Text className="text-foreground-dark font-PoppinsMedium">
             {title}
           </Text>
-          <Text className="text-foreground-muted-dark font-PoppinsRegular text-xs -mt-0.5">
+          <Text
+            className="text-foreground-muted-dark font-PoppinsRegular text-xs -mt-0.5 max-w-52"
+            numberOfLines={1}
+          >
             {description}
           </Text>
         </View>
@@ -39,7 +42,7 @@ const TodoCard = ({
         activeOpacity={0.8}
       >
         <Text
-          className="text-foreground-dark font-PoppinsMedium tracking-wider text-xs uppercase"
+          className="text-foreground-dark font-PoppinsSemiBold tracking-wider text-xs uppercase"
           numberOfLines={1}
         >
           {buttonLabel}

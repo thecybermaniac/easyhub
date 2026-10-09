@@ -11,25 +11,34 @@ declare interface Transaction {
 }
 
 declare interface User {
-  id: string;
+  id: number;
   name: string;
   email: string;
-  balance: string;
-  refCode?: string;
-  invitedCode?: string;
+  phone: string;
   avatar?: string;
-  settings: {
-    showBalance: boolean;
+  balance: string;
+  points: string;
+  level: number;
+  referral_code: string;
+  dob: string;
+  address: string;
+  state: string;
+  lga: string;
+  gender: string;
+  settings?: {
+    login_preference?: "remember_me" | "always_require" | "inactivity";
+    showBalance?: boolean;
+    pref_airtime?: string;
+    pref_data?: string;
+    pref_tv?: string;
+    pref_electricity?: string;
   };
-  pref_airtime?: string;
-  pref_data?: string;
-  pref_tv?: string;
-  pref_electricity?: string;
 }
 
 export interface UserStore {
   user: User | null;
   setUser: (user: User | null | ((prev: User | null) => User | null)) => void;
+  clearUser: () => void;
 }
 
 export type CarrierInfo = {
@@ -54,7 +63,7 @@ export type TVVariation = {
   variation_id: number;
   service_name: string;
   service_id: string;
-  package_bouquet: string;
+  package_name: string;
   price: string;
   availability: string;
 };

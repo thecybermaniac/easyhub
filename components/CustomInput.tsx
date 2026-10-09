@@ -1,3 +1,4 @@
+import { images } from "@/constants";
 import { cn, getCarrierLogo } from "@/lib/utils";
 import { CarrierInfo } from "@/types/type";
 import { Eye, EyeOff } from "lucide-react-native";
@@ -18,6 +19,7 @@ interface InputProps extends Omit<TextInputProps, "value" | "onChangeText"> {
   value: string;
   icon?: React.ComponentType<{ size?: number; color?: string }>;
   amountField?: boolean;
+  phoneField?: boolean;
   optional?: boolean;
   carrierInfo?: CarrierInfo | null;
   onChangeText: (text: string) => void;
@@ -32,6 +34,7 @@ const CustomInput = ({
   secureTextEntry = false,
   maxLength,
   amountField,
+  phoneField,
   carrierInfo,
   onChangeText,
   onFocus,
@@ -48,24 +51,29 @@ const CustomInput = ({
   return (
     <View>
       <View className="flex-row items-center justify-between">
+        {/* Label */}
         {label && (
           <Text className="font-PoppinsMedium text-sm text-foreground-dark mb-1.5">
             {label}
           </Text>
         )}
+
+        {/* Optional Indicator */}
         {optional && (
           <Text className="font-PoppinsSemiBold text-xs text-foreground-muted-dark mb-1">
             Optional
           </Text>
         )}
       </View>
+
+      {/* Icon side */}
       <View
         className={cn(
           "border flex flex-row justify-between items-center gap-1 px-3 py-1 rounded",
           focus ? "border-brand" : "border-border",
         )}
       >
-        {Icon && !amountField && !carrierInfo && (
+        {Icon && !amountField && !carrierInfo && !phoneField && (
           <>
             <Icon size={22} color={focus ? "#065f46" : "#4b5563"} />
             <Separator orientation="vertical" className="h-6 mx-2" />
@@ -96,6 +104,22 @@ const CustomInput = ({
                 className="w-full h-full rounded-full"
               />
             </View>
+            <Separator orientation="vertical" className="h-6 mx-1 w-px" />
+          </>
+        )}
+
+        {phoneField && (
+          <>
+            <View className="w-8 h-8">
+              <Image
+                source={images.flag}
+                resizeMode="contain"
+                className="w-full h-full"
+              />
+            </View>
+            <Text className="ml-1 text-foreground-dark font-PoppinsRegular mt-1">
+              +234
+            </Text>
             <Separator orientation="vertical" className="h-6 mx-1 w-px" />
           </>
         )}

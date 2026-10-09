@@ -424,7 +424,7 @@ const RewardsScreen = () => {
                 Your referral code
               </Text>
               <Text className="text-base font-PoppinsBold text-foreground-dark tracking-widest mt-0.5">
-                {storeUser?.refCode}
+                {storeUser?.referral_code}
               </Text>
             </View>
             <View className="bg-gray-900 dark:bg-white px-4 py-2 rounded">

@@ -261,7 +261,7 @@ const DataService = () => {
                       className={cn(
                         "w-[260px] rounded p-4 border",
                         isSelected
-                          ? "border-brand dark:bg-brand/10"
+                          ? "border-brand bg-brand/10"
                           : "border-border",
                       )}
                     >
