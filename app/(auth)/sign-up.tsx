@@ -87,6 +87,7 @@ const SignUp = () => {
           type: "error",
           message: data.error ?? "Failed to send OTP",
         });
+        console.log("Error sending OTP:", data.detail ?? data.error);
         return;
       }
 
@@ -161,8 +162,9 @@ const SignUp = () => {
       await signIn(data.token, "always_require");
 
       router.replace("/(root)/onboarding");
-    } catch {
+    } catch (error) {
       showToast({ type: "error", message: "Network error. Please try again." });
+      console.log("Error completing signup:", error);
     } finally {
       setIsLoading(false);
     }

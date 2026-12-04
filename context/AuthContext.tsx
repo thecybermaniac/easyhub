@@ -44,7 +44,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const appState = useRef(AppState.currentState);
-  const { setUser } = useUserStore();
+  const { setUser, clearUser } = useUserStore();
 
   // ── Notification tap listener ──────────────────────────────────────────────
   // Now passed the current token so it can re-fetch the notifications store
@@ -182,7 +182,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Register push token right after sign-in. At this point the user has
       // just authenticated, so it's the right moment to ask for permission
       // (if not already granted) and send the token to the backend.
-      await registerPushToken(newToken);
     },
     [fetchAndSetUser],
   );
@@ -198,9 +197,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await AuthStorage.clearAll();
     setToken(null);
     setIsAuthenticated(false);
-    setUser(null);
+    clearUser();
     router.replace("/(auth)/sign-in");
-  }, [token, setUser]);
+  }, [token, clearUser]);
 
   const updateLastActive = useCallback(async () => {
     await AuthStorage.updateLastActive();

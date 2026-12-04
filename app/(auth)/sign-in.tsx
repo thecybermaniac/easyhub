@@ -7,7 +7,7 @@ import { formatPhoneNumber, normalizeNumber } from "@/lib/utils";
 import { useUserStore } from "@/store/user-store";
 import * as Device from "expo-device";
 import { router } from "expo-router";
-import { ChevronLeft, LockIcon, PhoneIcon } from "lucide-react-native";
+import { ChevronLeft, LockIcon } from "lucide-react-native";
 import React, { useContext, useState } from "react";
 import {
   Image,
@@ -196,7 +196,7 @@ const SignIn = () => {
   // ── Standard sign-in UI ───────────────────────────────────────────────────
   return (
     <View className="bg-background-dark h-full">
-      <View className="bg-brand h-24 overflow-hidden">
+      <View className="bg-brand h-40 overflow-hidden">
         <TouchableOpacity
           onPress={handleBack}
           className="absolute top-10 left-4 z-10 p-2 bg-gray-600/50 border border-gray-500 rounded-full"
@@ -251,13 +251,8 @@ const SignIn = () => {
               Welcome Back
             </Text>
             <Text className="text-foreground-muted-dark text-sm font-PoppinsRegular mt-1">
-              Don't have an account?{" "}
-              <Text
-                onPress={() => router.push("/(auth)/sign-up")}
-                className="text-brand underline font-PoppinsMedium"
-              >
-                Sign Up
-              </Text>
+              Access your account by signing in with your phone number and
+              password.
             </Text>
           </View>
 
@@ -267,7 +262,7 @@ const SignIn = () => {
                 label="Phone Number"
                 value={formData.phone}
                 placeholder="Enter your phone number"
-                icon={PhoneIcon}
+                phoneField
                 keyboardType="number-pad"
                 autoCapitalize="none"
                 maxLength={11}
@@ -275,7 +270,7 @@ const SignIn = () => {
                   setFormData({ ...formData, phone: normalizeNumber(text) })
                 }
               />
-              <View className="relative">
+              <View className="relative mt-2">
                 <CustomInput
                   label="Password"
                   value={formData.password}
@@ -295,8 +290,8 @@ const SignIn = () => {
                     router.push("/(auth)/password-reset/forgot-password")
                   }
                 >
-                  <Text className="text-foreground-muted-dark underline font-PoppinsMedium text-sm">
-                    Forgotten Password?
+                  <Text className="text-brand font-PoppinsMedium text-[13px]">
+                    Forgot Password?
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -308,6 +303,16 @@ const SignIn = () => {
                 containerClassName="mt-2 bg-[#065f46] rounded"
                 textClassName="text-white"
               />
+
+              <TouchableOpacity
+                className="w-28 mx-auto mt-6"
+                onPress={() => router.push("/(auth)/sign-up")}
+                activeOpacity={0.8}
+              >
+                <Text className="text-foreground-muted-dark underline font-PoppinsMedium text-center">
+                  Create Account
+                </Text>
+              </TouchableOpacity>
             </View>
           </View>
         </View>

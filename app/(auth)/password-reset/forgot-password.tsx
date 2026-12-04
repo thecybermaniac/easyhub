@@ -1,9 +1,9 @@
+import CustomButton from "@/components/CustomButton";
+import CustomInput from "@/components/CustomInput";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Separator } from "@/components/ui/separator";
-import { Text as RText } from "@/components/ui/text";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
+import { MailIcon } from "lucide-react-native";
 import React, { useState } from "react";
 import { ScrollView, Text, useColorScheme, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -36,38 +36,31 @@ const ForgotPassword = () => {
           />
         </Button>
         <View className="py-6 px-5">
-          <Text className="text-3xl font-IBMPlexSansSemiBold dark:text-primary-foreground">
+          <Text className="text-3xl font-IBMPlexSansSemiBold text-foreground-dark">
             Password Reset
           </Text>
-          <Text className="text-base font-PoppinsRegular text-foregroundMuted dark:text-primary-foreground/50 mt-1">
+          <Text className="text-sm font-PoppinsRegular text-foreground-muted-dark dark:text-primary-foreground/50 mt-1">
             Enter your account email to reset your password
           </Text>
 
           <View className="mt-10">
-            <View className="relative">
-              <Ionicons
-                name="mail"
-                size={20}
-                className="absolute z-10 top-3.5 left-3"
-                color={isDarkMode ? "white" : "black"}
-              />
-              <Separator
-                orientation="vertical"
-                className="absolute z-10 top-3 left-12 h-6"
-              />
-              <Input
-                key={colorScheme}
-                placeholder="Enter your email"
-                maxLength={50}
-                className="pl-16"
-                placeholderPosition="md"
-                value={email}
-                onChange={(e) => setEmail(e.nativeEvent.text)}
-              />
-            </View>
-            <Button size="lg" className="mt-10" disabled={!email}>
-              <RText className="font-PoppinsSemiBold">Reset Password</RText>
-            </Button>
+            <CustomInput
+              label="Email Address"
+              value={email}
+              placeholder="Enter your email address"
+              icon={MailIcon}
+              keyboardType="email-address"
+              maxLength={6}
+              onChangeText={(text) => setEmail(text)}
+            />
+
+            <CustomButton
+              disabled={!email}
+              onPress={() => {}}
+              label="Reset Password"
+              containerClassName="mt-6 bg-[#065f46] rounded"
+              textClassName="text-white"
+            />
           </View>
         </View>
       </ScrollView>

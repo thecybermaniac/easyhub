@@ -13,6 +13,7 @@ import {
 } from "@/constants/nigeriaStatesLGA";
 import { useAuth } from "@/context/AuthContext";
 import { ToastContext } from "@/context/toast/ToastContext";
+import { registerPushToken } from "@/lib/notification";
 import { BASE_URL } from "@/lib/utils";
 import { useUserStore } from "@/store/user-store";
 import { Ionicons } from "@expo/vector-icons";
@@ -32,7 +33,7 @@ import {
   User,
   Users,
 } from "lucide-react-native";
-import { useCallback, useContext, useMemo, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import {
   Image,
   Platform,
@@ -102,6 +103,20 @@ const Onboarding = () => {
   const [lgaModalVisible, setLgaModalVisible] = useState(false);
   const { setUser } = useUserStore();
 
+  useEffect(() => {
+    const registerForPushNotifications = async () => {
+      if (token) {
+        try {
+          await registerPushToken(token);
+        } catch (error) {
+          console.error("Error registering for push notifications:", error);
+        }
+      }
+    };
+
+    registerForPushNotifications();
+  }, [token]);
+
   const availableLGAs = useMemo(
     () =>
       stateOfResidence ? (NIGERIA_STATES_LGA[stateOfResidence] ?? []) : [],
@@ -149,14 +164,23 @@ const Onboarding = () => {
     try {
       const ext = profileImage?.split(".").pop()?.toLowerCase() || "jpg";
       const formData = new FormData();
-      formData.append("name", basicInfo.name);
-      formData.append("email", basicInfo.email);
-      formData.append("avatar", {
-        uri: profileImage,
-        name: profileImage?.split("/").pop() ?? `avatar.${ext}`,
-        type: "image/jpeg",
-      } as any);
-      formData.append("referral_code", basicInfo.referralCode || "");
+      formData.append("name", basicInfo.name.trim());
+      formData.append("email", basicInfo.email.trim());
+
+      if (profileImage) {
+        const filename = profileImage.split("/").pop() ?? "avatar.jpg";
+        const ext = filename.split(".").pop()?.toLowerCase();
+
+        formData.append("avatar", {
+          uri: profileImage,
+          name: filename,
+          type: ext === "png" ? "image/png" : "image/jpeg",
+        } as any);
+      }
+
+      if (basicInfo.referralCode.trim()) {
+        formData.append("referral_code", basicInfo.referralCode.trim());
+      }
 
       const res = await fetch(`${BASE_URL}/onboarding/basic-info`, {
         method: "POST",
@@ -178,8 +202,12 @@ const Onboarding = () => {
       }
 
       setStep(2);
-    } catch {
-      showToast({ type: "error", message: "Network error. Please try again." });
+    } catch (error: any) {
+      showToast({
+        type: "error",
+        message: error.message ?? "Network error. Please try again.",
+      });
+      console.log("Error in handleStepOne:", error.message);
     } finally {
       setIsLoading(false);
     }
@@ -232,8 +260,11 @@ const Onboarding = () => {
       }
 
       setStep(3);
-    } catch {
-      showToast({ type: "error", message: "Network error. Please try again." });
+    } catch (error: any) {
+      showToast({
+        type: "error",
+        message: error.message ?? "Network error. Please try again.",
+      });
     } finally {
       setIsLoading(false);
     }
@@ -278,8 +309,11 @@ const Onboarding = () => {
 
         router.replace("/(root)/(tabs)");
       }
-    } catch {
-      showToast({ type: "error", message: "Network error. Please try again." });
+    } catch (error: any) {
+      showToast({
+        type: "error",
+        message: error.message ?? "Network error. Please try again.",
+      });
     } finally {
       setIsLoading(false);
     }
