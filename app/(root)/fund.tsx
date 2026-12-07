@@ -157,29 +157,9 @@ export default function FundScreen() {
 
     const depositAmount = result.transaction.amount;
 
-    // Update DB
-    const res = await fetch(`${BASE_URL}/user/balance`, {
-      method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({
-        amount: Number(depositAmount),
-      }),
-    });
-
-    const data = await res.json();
-
-    if (!res.ok) {
-      throw new Error(data.error ?? "Something went wrong.");
-    }
-
-    // Update local store
-    const newBalance = parseFloat(user?.balance ?? "0") + depositAmount;
+    // The server already credited the wallet; show the balance it reports.
     setUser((prev) =>
-      prev ? { ...prev, balance: newBalance.toString() } : prev,
+      prev ? { ...prev, balance: result.balance } : prev,
     );
 
     setIsLoading(false);
