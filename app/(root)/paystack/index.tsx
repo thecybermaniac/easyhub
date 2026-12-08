@@ -63,32 +63,48 @@ export default function PaystackWebViewScreen() {
         );
         setIsLoading(true);
 
-        const response = await fetch(`${BASE_URL}/paystack/verify`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Accept: "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({ reference: ref }),
-        });
+        // The server settles the payment itself (webhook or a Paystack lookup)
+        // and credits the wallet. If it is still confirming, ask a few more
+        // times before giving up. The client never reports an amount.
+        let result: any;
+        for (let attempt = 0; attempt < 5; attempt++) {
+          const response = await fetch(`${BASE_URL}/paystack/verify`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Accept: "application/json",
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ reference: ref }),
+          });
 
-        const result = await response.json();
+          result = await response.json();
+          if (result.status !== "pending") break;
+          await new Promise((resolve) => setTimeout(resolve, 3000));
+        }
 
         if (!result.success) {
           router.replace({
             pathname: "/paystack/status",
-            params: { status: "failed", message: result.message },
+            params: {
+              status: "failed",
+              message:
+                result.status === "pending"
+                  ? "Your payment is still being confirmed. Your wallet will be credited automatically once it clears."
+                  : result.message,
+            },
           });
           return;
         }
 
         // ── Card-link path ─────────────────────────────────────────────────
         if (isCardLink) {
-          const authorization = result.authorization;
+          // The server saved the card from Paystack's own data and credited the
+          // tokenization charge back to the wallet.
+          const card = result.card;
 
-          if (!authorization.reusable) {
-            // The card came back as non-reusable — surface a friendly error
+          if (!card) {
+            // Paystack reported the card as non-reusable, so nothing was saved.
             router.replace({
               pathname: "/paystack/status",
               params: {
@@ -100,74 +116,21 @@ export default function PaystackWebViewScreen() {
             return;
           }
 
-          // Persist the card to the backend (user_cards table) instead of
-          // on-device SecureStore, so it's available across devices/reinstalls.
-          const saveResult = await fetch(`${BASE_URL}/cards/store`, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Accept: "application/json",
-              Authorization: `Bearer ${token}`,
-            },
-            body: JSON.stringify({
-              authorization_code: authorization.authorization_code,
-              bank: authorization.bank,
-              card_type: authorization.card_type,
-              brand: authorization.brand,
-              last4: authorization.last4,
-              exp_month: authorization.exp_month,
-              exp_year: authorization.exp_year,
-              signature: authorization.signature,
-              reusable: authorization.reusable,
-            }),
-          });
-
-          const cardData = await saveResult.json();
-
-          if (!saveResult.ok) {
-            router.replace({
-              pathname: "/paystack/status",
-              params: {
-                status: "failed",
-                message:
-                  cardData?.message ?? "Failed to save card. Please try again.",
-              },
-            });
-            return;
-          }
-
           // Update the local, persisted card store immediately so the fund
           // screen doesn't need to refetch from the API.
-          addCard(cardData.card);
-
-          // Credit user back the ₦50 tokenization charge
-          const tokenizationAmount = result.transaction.amount;
-          const currentBalance = parseFloat(user?.balance ?? "0");
-          const newBalance = currentBalance + tokenizationAmount;
-
-          await fetch(`${BASE_URL}/user/balance`, {
-            method: "PATCH",
-            headers: {
-              "Content-Type": "application/json",
-              Accept: "application/json",
-              Authorization: `Bearer ${token}`,
-            },
-            body: JSON.stringify({
-              amount: Number(tokenizationAmount),
-            }),
-          });
+          addCard(card);
 
           setUser((prev) =>
-            prev ? { ...prev, balance: newBalance.toString() } : prev,
+            prev ? { ...prev, balance: result.balance } : prev,
           );
 
           router.replace({
             pathname: "/paystack/status",
             params: {
               status: "card_linked",
-              last4: authorization.last4,
-              bank: authorization.bank,
-              cardType: authorization.card_type,
+              last4: card.last4,
+              bank: card.bank,
+              cardType: card.card_type,
             },
           });
           return;
@@ -175,23 +138,10 @@ export default function PaystackWebViewScreen() {
 
         // ── Normal deposit path ────────────────────────────────────────────
         const depositAmount = result.transaction.amount;
-        const currentBalance = parseFloat(user?.balance ?? "0");
-        const newBalance = currentBalance + depositAmount;
 
-        await fetch(`${BASE_URL}/user/balance`, {
-          method: "PATCH",
-          headers: {
-            "Content-Type": "application/json",
-            Accept: "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            amount: Number(depositAmount),
-          }),
-        });
-
+        // The server already credited the wallet; show the balance it reports.
         setUser((prev) =>
-          prev ? { ...prev, balance: newBalance.toString() } : prev,
+          prev ? { ...prev, balance: result.balance } : prev,
         );
 
         router.replace({
